@@ -424,9 +424,10 @@ function votingView(state,date) {
   const poll=state.voting?.[selected];
   const participants=poll?.participants || days.find(d=>d.date===selected)?.participants || [];
   const ballots=Object.values(poll?.ballots||{});
+  const closed=poll?.status==='closed';
   return {date:selected||null,days:days.map(d=>d.date),status:poll?.status||'not-open',participants,voted:Object.keys(poll?.ballots||{}),total:ballots.length,
-    awards:poll?.awards||null,leaders:{mvp:poll?votingLeaders(poll,'mvp'):[],bagre:poll?votingLeaders(poll,'bagre'):[]},
-    results:participants.map(p=>({...p,mvp:ballots.filter(v=>v.mvp===p.id).length,bagre:ballots.filter(v=>v.bagre===p.id).length}))};
+    awards:poll?.awards||null,leaders:{mvp:closed?votingLeaders(poll,'mvp'):[],bagre:closed?votingLeaders(poll,'bagre'):[]},
+    results:closed?participants.map(p=>({...p,mvp:ballots.filter(v=>v.mvp===p.id).length,bagre:ballots.filter(v=>v.bagre===p.id).length})):[]};
 }
 async function handleVoting(request,env,url) {
   if(!env.DB)return json({error:'Armazenamento indisponível'},503);

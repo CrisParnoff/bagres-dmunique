@@ -20,7 +20,7 @@ assert.equal((await req('vote',{voter:'a',mvp:'b',bagre:'a'})).status,400);
 const concurrent=await Promise.all([req('vote',{voter:'a',mvp:'b',bagre:'c'}),req('vote',{voter:'b',mvp:'a',bagre:'c'})]);
 assert.ok(concurrent.every(r=>r.status===200));assert.equal(Object.keys(state.voting['2026-11-12'].ballots).length,2);
 assert.equal((await req('vote',{voter:'a',mvp:'c',bagre:'b'})).status,409);
-backend.request=new Request('https://test.example/api/voting');let view=await (await vm.runInContext('worker.fetch(request,env)',backend)).json();assert.equal(view.total,2);assert.equal(view.results.find(p=>p.id==='c').bagre,2);assert.equal(view.ballots,undefined);
+backend.request=new Request('https://test.example/api/voting');let view=await (await vm.runInContext('worker.fetch(request,env)',backend)).json();assert.equal(view.total,2);assert.equal(view.results.length,0);assert.equal(view.leaders.bagre.length,0);assert.equal(view.ballots,undefined);
 backend.sample=state;assert.equal(vm.runInContext('withoutPrivate(sample).voting',backend),undefined);assert.equal(vm.runInContext('publicState(sample).voting',backend),undefined);
 assert.equal((await req('remove',{voter:'a'})).status,403);
 assert.equal((await req('remove',{voter:'a'},true)).status,200);assert.equal(Object.keys(state.voting['2026-11-12'].ballots).length,1);
