@@ -70,6 +70,24 @@ async function login(request, env, url) {
   return response;
 }
 
+function validTechnicalProfile(profile) {
+  if (profile == null) return true;
+  const isObject = value => value && typeof value === "object" && !Array.isArray(value);
+  if (!isObject(profile)) return false;
+  const fields = {
+    line: ["speed", "finishing", "dribbling", "passing", "physical", "marking"],
+    goalkeeper: ["reflexes", "saves", "positioning", "distribution", "physical", "rushing"]
+  };
+  return Object.entries(profile).every(([key, value]) => {
+    if (key === "dominantFoot") return ["Direito", "Esquerdo", "Ambidestro"].includes(value);
+    if (key === "position") return ["Fixo", "Ala", "Pivô", "Goleiro", "Universal"].includes(value);
+    if (key === "playStyle") return typeof value === "string" && value.length <= 60 && value.trim().length > 0;
+    if (!Object.hasOwn(fields, key) || !isObject(value)) return false;
+    return Object.entries(value).every(([attribute, score]) =>
+      fields[key].includes(attribute) && Number.isInteger(score) && score >= 0 && score <= 99);
+  });
+}
+
 function validState(state) {
   const id = value => typeof value === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(value);
   const number = value => Number.isInteger(value) && value >= 0 && value <= 99999;
@@ -83,6 +101,7 @@ function validState(state) {
     if (player.photoKey != null && !/^players\/[a-zA-Z0-9_-]{1,64}\/[a-f0-9-]{36}$/.test(player.photoKey)) return false;
     if (player.fixedGoalkeeper != null && typeof player.fixedGoalkeeper !== "boolean") return false;
     if (player.goalkeeperRating != null && (!Number.isInteger(player.goalkeeperRating) || player.goalkeeperRating < 1 || player.goalkeeperRating > 5)) return false;
+    if (!validTechnicalProfile(player.technicalProfile)) return false;
     ids.add(player.id);
   }
   const keepers = state.players.filter(player => player.available !== false && player.fixedGoalkeeper);
@@ -170,7 +189,7 @@ function publicState(state) {
   return {
     ...withoutPrivate(state),
     rounds: (state.rounds || []).map(({id,date,closed,championTeam,teams,names,keepers,contributions,mvpPlayerId,bolaMurchaPlayerId}) => ({id,date,closed,championTeam,teams: Object.fromEntries(["A","B","C"].map(key => [key,teams[key]])), names: Object.fromEntries(["A","B","C"].map(key => [key,names[key]])), keepers: Object.fromEntries(["A","B","C"].map(key => [key,keepers[key]])), contributions,mvpPlayerId,bolaMurchaPlayerId})),
-    players: state.players.map(({ id, name, available, team, stats, photoKey, fixedGoalkeeper, manualStats, manualStatsByYear }) => ({ id, name, available, team, stats, photoKey, fixedGoalkeeper, manualStats, manualStatsByYear })),
+    players: state.players.map(({ id, name, available, team, stats, photoKey, fixedGoalkeeper, manualStats, manualStatsByYear, technicalProfile }) => ({ id, name, available, team, stats, photoKey, fixedGoalkeeper, manualStats, manualStatsByYear, technicalProfile })),
     matches: state.matches.map(({ roundId, scheduleIndex, teamAKey, teamBKey, id, date, teamAName, teamBName, scoreA, scoreB, teamA, teamB, contributions, mvpPlayerId, bolaMurchaPlayerId, goalkeeperAId, goalkeeperBId }) =>
       ({ roundId, scheduleIndex, teamAKey, teamBKey, id, date, teamAName, teamBName, scoreA, scoreB, teamA, teamB, contributions, mvpPlayerId, bolaMurchaPlayerId, goalkeeperAId, goalkeeperBId }))
   };

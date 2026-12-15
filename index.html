@@ -409,7 +409,7 @@
       <section id="stats" class="view" aria-labelledby="stats-page-title">
         <div class="section-intro">
           <h2 id="stats-page-title">Stats do jogador</h2>
-          <p class="muted">Escolha seu nome e veja seus números nas partidas registradas.</p>
+          <p class="muted">Escolha um jogador para consultar as estatísticas e o perfil técnico.</p>
         </div>
         <div class="stats-filters">
           <label for="playerStatsSelect">Jogador
@@ -467,6 +467,29 @@
         </section>
       </section>
     </main>
+
+    <dialog class="app-dialog technical-editor" id="technicalProfileDialog" aria-labelledby="technicalEditorTitle">
+      <form id="technicalProfileForm">
+        <div class="dialog-head">
+          <h2 id="technicalEditorTitle">Perfil técnico</h2>
+          <button type="button" class="dialog-close" data-close-dialog aria-label="Fechar"><svg class="icon" aria-hidden="true"><use href="#i-x" /></svg></button>
+        </div>
+        <p class="dialog-lead">As notas de 0 a 99 aparecem no card público do jogador. Deixe em branco os atributos ainda não avaliados.</p>
+        <fieldset id="technicalEditorFields">
+          <div class="technical-metadata-fields">
+            <label>Pé dominante<select id="technicalDominantFoot" name="dominantFoot"><option value="">A definir</option><option>Direito</option><option>Esquerdo</option><option>Ambidestro</option></select></label>
+            <label>Posição preferida<select id="technicalPosition" name="position"><option value="">A definir</option><option>Fixo</option><option>Ala</option><option>Pivô</option><option>Goleiro</option><option>Universal</option></select></label>
+            <label>Estilo de jogo<input type="text" id="technicalPlayStyle" name="playStyle" maxlength="60" placeholder="Ex.: Armador" /></label>
+          </div>
+          <div id="technicalAttributeInputs" class="technical-attribute-inputs"></div>
+        </fieldset>
+        <p id="technicalEditorError" class="form-error hidden" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" class="button ghost" data-close-dialog>Cancelar</button>
+          <button type="submit" class="button primary">Salvar perfil</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog class="app-dialog ai-settings" id="aiSettingsDialog" aria-labelledby="aiSettingsTitle">
       <form id="aiSettingsForm">

@@ -32,6 +32,16 @@ let dataVersion = 0;
 let serverEmpty = false;
 let saveQueue = Promise.resolve();
 let selectedSwapId = null;
+let playerCardTab = "stats";
+let technicalRole = "line";
+let editingTechnicalPlayerId = null;
+let technicalEditorSaving = false;
+
+const TECHNICAL_ATTRIBUTES = {
+  line: [["speed", "Velocidade"], ["finishing", "Finalização"], ["dribbling", "Drible"], ["passing", "Passe"], ["physical", "Físico"], ["marking", "Marcação"]],
+  goalkeeper: [["reflexes", "Reflexos"], ["saves", "Defesas"], ["positioning", "Posicionamento"], ["distribution", "Reposição"], ["physical", "Físico"], ["rushing", "Saída do gol"]]
+};
+const TECHNICAL_ROLES = { line: "Linha", goalkeeper: "Goleiro" };
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -114,6 +124,7 @@ async function toggleAdmin() {
     $("#passwordForm").classList.add("hidden");
     closeDialog($("#aiSettingsDialog"));
     closeDialog($("#aiAlertDialog"));
+    closeDialog($("#technicalProfileDialog"));
     setAiNote("");
     await loadRemote();
     return;
@@ -762,6 +773,138 @@ function renderRivalry(){
   out.innerHTML='<div class="stats-group"><h4>Frente a frente · '+total+'</h4><p>'+names[0]+' <strong>'+r.versus[0]+' × '+r.versus[1]+'</strong> '+names[1]+'</p><p>Empates: '+r.draw+' · Terceiro time campeão: '+r.neither+'</p><p>Maior sequência de vitórias: '+names[0]+' '+r.best[0]+' · '+names[1]+' '+r.best[1]+'</p></div><div class="stats-group"><h4>No mesmo time · '+together+'</h4><p>'+r.together[0]+' vitórias · '+r.together[1]+' empates · '+r.together[2]+' derrotas</p></div>';
 }
 
+function technicalScore(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 99 ? value : null;
+}
+
+function technicalRadar(player, role) {
+  const attributes = TECHNICAL_ATTRIBUTES[role].map(([key, label]) => ({
+    label, score: technicalScore(player.technicalProfile?.[role]?.[key])
+  }));
+  const center = [240, 164], radius = 108;
+  const point = (index, fraction = 1) => {
+    const angle = index * Math.PI / 3 - Math.PI / 2;
+    return [center[0] + Math.cos(angle) * radius * fraction, center[1] + Math.sin(angle) * radius * fraction];
+  };
+  const coordinate = ([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`;
+  const polygon = fraction => attributes.map((_, i) => coordinate(point(i, fraction))).join(" ");
+  const complete = attributes.every(attribute => attribute.score !== null);
+  const filled = attributes.some(attribute => attribute.score !== null);
+  const labels = [
+    [240, 22, "middle"], [344, 104, "start"], [344, 216, "start"],
+    [240, 292, "middle"], [136, 216, "end"], [136, 104, "end"]
+  ];
+  const description = attributes.map(({ label, score }) => `${label}: ${score ?? "sem avaliação"}`).join(". ");
+  return `<svg class="technical-radar" viewBox="0 0 480 328" role="img" aria-label="${escapeHtml(description)}">
+    <title>Atributos de ${escapeHtml(player.name)} · ${TECHNICAL_ROLES[role]}</title>
+    ${[.25, .5, .75, 1].map(fraction => `<polygon class="technical-radar-grid${fraction === 1 ? " technical-radar-outer" : ""}" points="${polygon(fraction)}" />`).join("")}
+    ${attributes.map((_, i) => { const [x, y] = point(i); return `<line class="technical-radar-axis" x1="${center[0]}" y1="${center[1]}" x2="${x}" y2="${y}" />`; }).join("")}
+    ${complete ? `<polygon class="technical-radar-fill" points="${attributes.map(({ score }, i) => coordinate(point(i, score / 99))).join(" ")}" />` : ""}
+    ${attributes.map(({ label, score }, i) => {
+      const [x, y] = point(i, (score ?? 0) / 99);
+      const [labelX, labelY, anchor] = labels[i];
+      return `${score === null ? "" : `<circle class="technical-radar-dot" cx="${x}" cy="${y}" r="4.5"><title>${label}: ${score}</title></circle>`}
+        <text x="${labelX}" y="${labelY}" text-anchor="${anchor}" class="technical-radar-label">${label}<tspan x="${labelX}" dy="22" class="technical-radar-value">${score ?? "—"}</tspan></text>`;
+    }).join("")}
+  </svg>${!filled ? '<p class="technical-radar-note">Avaliação ainda não cadastrada.</p>' : !complete ? '<p class="technical-radar-note">Avaliação em preenchimento.</p>' : ""}`;
+}
+
+function technicalPanel(player) {
+  const profile = player.technicalProfile || {};
+  const metadata = [["Pé dominante", profile.dominantFoot], ["Posição", profile.position], ["Estilo de jogo", profile.playStyle]];
+  return `<section id="playerTechnicalPanel" class="player-technical-panel hidden" aria-label="Perfil técnico">
+    <header class="technical-identity">
+      ${playerAvatar(player, "technical-avatar")}
+      <div class="technical-identity-info"><h3>${escapeHtml(player.name)}</h3>
+        <dl>${metadata.map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value || "A definir")}</dd></div>`).join("")}</dl>
+      </div>
+      ${adminMode ? '<button type="button" class="button ghost technical-edit" data-technical-edit>Editar perfil</button>' : ""}
+    </header>
+    <div class="technical-role-tabs" role="group" aria-label="Posição avaliada">
+      ${Object.entries(TECHNICAL_ROLES).map(([role, label]) => `<button type="button" data-technical-role="${role}" aria-pressed="${technicalRole === role}">${label}</button>`).join("")}
+    </div>
+    <div id="technicalRadarContent" class="technical-radar-content">${technicalRadar(player, technicalRole)}</div>
+  </section>`;
+}
+
+function selectPlayerCardTab(tab) {
+  playerCardTab = tab;
+  const technical = tab === "technical";
+  $("#playerStatsProfile").classList.toggle("technical-active", technical);
+  $("#playerStatsProfile .player-card-photo").classList.toggle("hidden", technical);
+  $("#playerStatsProfile .player-card-body").classList.toggle("hidden", technical);
+  $("#playerTechnicalPanel").classList.toggle("hidden", !technical);
+  $$("[data-player-card-tab]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.playerCardTab === tab)));
+}
+
+function openTechnicalEditor(playerId) {
+  if (!adminMode || technicalEditorSaving) return;
+  const player = state.players.find(item => item.id === playerId);
+  if (!player) return;
+  editingTechnicalPlayerId = playerId;
+  const profile = player.technicalProfile || {};
+  $("#technicalEditorTitle").textContent = `Perfil técnico · ${player.name}`;
+  $("#technicalDominantFoot").value = profile.dominantFoot || "";
+  $("#technicalPosition").value = profile.position || "";
+  $("#technicalPlayStyle").value = profile.playStyle || "";
+  $("#technicalAttributeInputs").innerHTML = Object.entries(TECHNICAL_ATTRIBUTES).map(([role, fields]) => `
+    <fieldset class="technical-attribute-group"><legend>${TECHNICAL_ROLES[role]}</legend>
+      <div class="technical-attribute-grid">${fields.map(([key, label]) => `<label>${label}
+        <input type="number" inputmode="numeric" min="0" max="99" step="1" placeholder="—" name="${role}.${key}" value="${technicalScore(profile[role]?.[key]) ?? ""}" />
+      </label>`).join("")}</div>
+    </fieldset>`).join("");
+  $("#technicalEditorError").classList.add("hidden");
+  openDialog($("#technicalProfileDialog"));
+}
+
+async function saveTechnicalProfile(event) {
+  event.preventDefault();
+  if (!adminMode || technicalEditorSaving) return;
+  const player = state.players.find(item => item.id === editingTechnicalPlayerId);
+  if (!player) return;
+  const form = event.currentTarget;
+  const fields = new FormData(form);
+  const profile = {};
+  for (const key of ["dominantFoot", "position", "playStyle"]) {
+    const value = String(fields.get(key) || "").trim();
+    if (value) profile[key] = value;
+  }
+  for (const [role, attributes] of Object.entries(TECHNICAL_ATTRIBUTES)) {
+    const scores = {};
+    for (const [key] of attributes) {
+      const value = fields.get(`${role}.${key}`);
+      if (value === "" || value == null) continue;
+      const score = technicalScore(Number(value));
+      if (score === null) return;
+      scores[key] = score;
+    }
+    if (Object.keys(scores).length) profile[role] = scores;
+  }
+  const previous = player.technicalProfile;
+  if (Object.keys(profile).length) player.technicalProfile = profile;
+  else delete player.technicalProfile;
+  technicalEditorSaving = true;
+  $("#technicalEditorError").classList.add("hidden");
+  $("#technicalEditorFields").disabled = true;
+  form.querySelectorAll("button").forEach(button => button.disabled = true);
+  try {
+    if (!await persist()) {
+      if (previous === undefined) delete player.technicalProfile;
+      else player.technicalProfile = previous;
+      $("#technicalEditorError").textContent = "Não foi possível salvar o perfil. Confira a conexão ou recarregue a página e tente novamente.";
+      $("#technicalEditorError").classList.remove("hidden");
+      return;
+    }
+    closeDialog($("#technicalProfileDialog"));
+    renderPlayerStats();
+    showToast("Perfil técnico atualizado");
+  } finally {
+    technicalEditorSaving = false;
+    $("#technicalEditorFields").disabled = false;
+    form.querySelectorAll("button").forEach(button => button.disabled = false);
+  }
+}
+
 function renderPlayerStats() {
   const periodInput = $("#playerStatsPeriod");
   if (!["month","year","all"].includes(periodInput.value)) periodInput.value = "year";
@@ -816,10 +959,23 @@ function renderPlayerStats() {
   ];
   const keeperStats = [["Partidas no gol", stats.goalkeeperGames || 0], ["Gols sofridos / jogo", goalkeeperAverage(stats)], ["Gols feitos", (stats.goals || 0) - (stats.lineGoals || 0)], ["Assistências", (stats.assists || 0) - (stats.lineAssists || 0)]];
   $("#playerStatsProfile").innerHTML = `
+    <div class="player-card-tabs" role="group" aria-label="Informações do jogador">
+      <button type="button" data-player-card-tab="stats" aria-pressed="${playerCardTab === "stats"}">Estatísticas</button>
+      <button type="button" data-player-card-tab="technical" aria-pressed="${playerCardTab === "technical"}">Perfil técnico</button>
+    </div>
     <div class="player-card-photo">${playerAvatar(player, "player-card-portrait")}</div>
     <div class="player-card-body"><header class="player-card-heading"><h3>${escapeHtml(player.name)}</h3>${keeperFocus ? '<p class="keeper-profile-caption">🧤 Guardião da meta</p>' : ""}<p class="player-card-period">${escapeHtml(periodLabel)}</p></header>
     <dl class="player-card-metrics">${mainStats.map(([label, value, icon, color]) => `<div class="player-card-metric metric-${color}"><span class="player-card-icon" aria-hidden="true">${icon}</span><div><dd>${value}</dd><dt>${label}</dt></div></div>`).join("")}</dl>
-    <section class="player-card-keeper" aria-label="Estatísticas como goleiro fixo"><h4>NO GOL</h4><dl>${keeperStats.map(([label,value]) => `<div><dd>${value}</dd><dt>${label}</dt></div>`).join("")}</dl></section></div>`;
+    <section class="player-card-keeper" aria-label="Estatísticas como goleiro fixo"><h4>NO GOL</h4><dl>${keeperStats.map(([label,value]) => `<div><dd>${value}</dd><dt>${label}</dt></div>`).join("")}</dl></section></div>
+    ${technicalPanel(player)}`;
+  selectPlayerCardTab(playerCardTab);
+  $$("[data-player-card-tab]").forEach(button => button.addEventListener("click", () => selectPlayerCardTab(button.dataset.playerCardTab)));
+  $$("[data-technical-role]").forEach(button => button.addEventListener("click", () => {
+    technicalRole = button.dataset.technicalRole;
+    $$("[data-technical-role]").forEach(control => control.setAttribute("aria-pressed", String(control === button)));
+    $("#technicalRadarContent").innerHTML = technicalRadar(player, technicalRole);
+  }));
+  $("[data-technical-edit]")?.addEventListener("click", () => openTechnicalEditor(player.id));
   $("#playerStatsGrid").innerHTML = groups.map(([title, metrics]) => `<article class="stats-group"><h4>${title}</h4><dl>${metrics.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl></article>`).join("");
   $("#playerStatsEmpty").classList.toggle("hidden", stats.games > 0);
   $("#playerStatsEmpty").textContent = `${player.name} ainda não tem partidas registradas neste período.`;
@@ -1012,7 +1168,9 @@ function renderRoster() {
           <button class="mini-button" data-edit="${player.id}" title="Editar ${escapeHtml(player.name)}">✎</button>
           <button class="mini-button danger" data-delete="${player.id}" title="Excluir ${escapeHtml(player.name)}">×</button>
         </div>
+        ${adminMode ? `<button type="button" class="roster-technical-button" data-roster-technical="${escapeHtml(player.id)}">Perfil técnico</button>` : ""}
       </div>`).join("");
+  $$("[data-roster-technical]").forEach(button => button.addEventListener("click", () => openTechnicalEditor(button.dataset.rosterTechnical)));
   $$('[data-edit]').forEach(button => button.addEventListener("click", () => startEdit(button.dataset.edit)));
   $$('[data-delete]').forEach(button => button.addEventListener("click", () => deletePlayer(button.dataset.delete)));
 }
@@ -1925,6 +2083,8 @@ $("#annualRankingYear").addEventListener("change", renderAnnualRanking);
 $("#rivalryFirst").addEventListener("change", renderRivalry);
 $("#rivalrySecond").addEventListener("change", renderRivalry);
 $("#historyMonth").addEventListener("change", renderMatches);
+$("#technicalProfileForm").addEventListener("submit", saveTechnicalProfile);
+$("#technicalProfileDialog").addEventListener("cancel", event => { if (technicalEditorSaving) event.preventDefault(); });
 $("#playerStatsSelect").addEventListener("change", renderPlayerStats);
 $("#playerStatsYear").addEventListener("change", renderPlayerStats);
 $("#playerStatsPeriod").addEventListener("change", renderPlayerStats);

@@ -382,3 +382,52 @@ assert.ok(!node('#matchesList').innerHTML.includes('data-history-entry="round-da
 run('adminMode=true;renderMatches();');
 assert.ok(node('#matchesList').innerHTML.includes('data-delete-match="old"'));
 console.log('Passed: chronological history, grouped rounds, filter, goalkeeper first, awards and admin actions.');
+
+// Technical profiles remain optional, independent of team balance and public only as declared.
+const technicalSample = {dominantFoot:'Direito',position:'Ala',playStyle:'Armador',line:{speed:0,finishing:99,dribbling:70,passing:80,physical:60,marking:67},goalkeeper:{reflexes:85}};
+const withTechnical = mutate(s => { s.players[0].technicalProfile = technicalSample; });
+assert.ok(valid(withTechnical));
+backend.sample = withTechnical;
+assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(publicState(sample).players[0].technicalProfile)',backend)),technicalSample);
+assert.equal(vm.runInContext('publicState(sample).players[0].rating',backend),undefined);
+assert.equal(vm.runInContext('publicState(sample).players[0].goalkeeperRating',backend),undefined);
+for (const invalid of [{line:{speed:-1}},{goalkeeper:{reflexes:100}},{line:{speed:2.5}},{line:{speed:"80"}},{line:{overall:80}},{height:180},{dominantFoot:"Outro"},[],{playStyle:"x".repeat(61)}]) {
+  assert.equal(valid(mutate(s => { s.players[0].technicalProfile = invalid; })),false);
+}
+fixture(2);
+context.technicalFixture = technicalSample;
+run('state.players[0].technicalProfile = technicalFixture; state.players[0].goalkeeperRating = 4; adminMode=false;');
+const completeRadar = run('technicalRadar(state.players[0],"line")');
+assert.match(completeRadar,/technical-radar-fill/);
+assert.equal((completeRadar.match(/class="technical-radar-dot"/g)||[]).length,6);
+assert.match(completeRadar,/Velocidade: 0/);
+assert.match(completeRadar,/Finalização: 99/);
+const keeperRadar = run('technicalRadar(state.players[0],"goalkeeper")');
+assert.match(keeperRadar,/Reflexos: 85/);
+assert.doesNotMatch(keeperRadar,/technical-radar-fill|Velocidade/);
+assert.match(run('technicalRadar(state.players[1],"line")'),/Avaliação ainda não cadastrada/);
+assert.doesNotMatch(run('technicalPanel(state.players[0])'),/data-technical-edit/);
+assert.match(run('technicalPanel(state.players[0])'),/Armador/);
+run('adminMode=true;openTechnicalEditor("p0");');
+assert.equal(node('#technicalDominantFoot').value,'Direito');
+assert.match(node('#technicalAttributeInputs').innerHTML,/name="line.speed" value="0"/);
+assert.match(run('technicalPanel(state.players[0])'),/data-technical-edit/);
+context.FormData = class { constructor(form){this.form=form;} get(key){return this.form.values[key] ?? null;} };
+node('#technicalProfileDialog').close = () => {};
+context.technicalEvent = {preventDefault(){},currentTarget:{values:{dominantFoot:'Esquerdo',position:'Fixo',playStyle:'Marcador','line.speed':'99','goalkeeper.reflexes':'0'},querySelectorAll(){return [];}}};
+run('persist=async()=>true;');
+await run('saveTechnicalProfile(technicalEvent)');
+assert.equal(run('state.players[0].technicalProfile.line.speed'),99);
+assert.equal(run('state.players[0].technicalProfile.goalkeeper.reflexes'),0);
+assert.equal(run('state.players[0].technicalProfile.line.finishing'),undefined);
+assert.equal(run('state.players[0].rating'),1);
+assert.equal(run('state.players[0].goalkeeperRating'),4);
+const savedTechnical = run('JSON.stringify(state.players[0].technicalProfile)');
+context.technicalEvent.currentTarget.values['line.speed']='30';
+run('persist=async()=>false;');
+await run('saveTechnicalProfile(technicalEvent)');
+assert.equal(run('JSON.stringify(state.players[0].technicalProfile)'),savedTechnical);
+run('adminMode=false;persist=async()=>true;');
+await run('saveTechnicalProfile(technicalEvent)');
+assert.equal(run('JSON.stringify(state.players[0].technicalProfile)'),savedTechnical);
+console.log('Passed: technical profile validation, independent public attributes, empty/partial ratings, admin editor, save and rollback.');

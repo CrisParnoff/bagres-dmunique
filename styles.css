@@ -3258,3 +3258,137 @@ input[type="file"]::file-selector-button { border-radius: 7px; }
   .history-score { gap:6px; font-size:.88rem; }
   .history-score strong { font-size:1rem; }
 }
+
+/* Technical player profile */
+.player-card-tabs {
+  grid-column: 1 / -1;
+  display: flex;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--line-2);
+}
+.player-card-tabs button {
+  flex: 1;
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.player-card-tabs button[aria-pressed="true"] {
+  color: var(--gold-hi);
+  background: var(--panel);
+  border-bottom-color: var(--gold);
+}
+.player-card-tabs button:hover, .technical-role-tabs button:hover { color: var(--gold-hi); }
+.player-stats-profile.technical-active { grid-template-columns: minmax(0, 1fr); }
+.player-technical-panel {
+  width: min(100%, 690px);
+  justify-self: center;
+  padding: 26px 28px 20px;
+  min-width: 0;
+}
+.technical-identity {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line-2);
+}
+.technical-avatar {
+  width: 112px;
+  height: 112px;
+  flex: 0 0 112px;
+  display: grid;
+  place-items: center;
+  background: var(--panel-3);
+  color: var(--gold-hi);
+  border: 3px solid var(--gold);
+  border-radius: 50%;
+  overflow: hidden;
+  font-size: 2.5rem;
+  font-weight: 850;
+}
+.technical-avatar img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.technical-identity-info { flex: 1; min-width: 0; }
+.technical-identity h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-stretch: 72%;
+  font-size: clamp(1.65rem, 4vw, 2.4rem);
+  line-height: 1.08;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.technical-identity dl { display: grid; gap: 5px; margin: 0; }
+.technical-identity dl div { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.technical-identity dt { color: var(--muted); font-size: .87rem; }
+.technical-identity dd { color: var(--ink); margin: 0; font-weight: 750; overflow-wrap: anywhere; }
+.technical-role-tabs {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  margin: 20px auto 12px;
+  max-width: 400px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-ctl);
+  overflow: hidden;
+}
+.technical-role-tabs button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: var(--panel-2);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.technical-role-tabs button[aria-pressed="true"] { background: var(--gold); color: var(--jersey-lo); }
+.technical-role-tabs button:focus-visible, .player-card-tabs button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: -3px; }
+.technical-radar-content { max-width: 540px; margin: 0 auto; }
+.technical-radar { display: block; width: 100%; height: auto; }
+.technical-radar-grid { fill: none; stroke: var(--line-2); stroke-width: 1.3; }
+.technical-radar-outer { stroke: var(--red-ink); }
+.technical-radar-axis { stroke: var(--line); stroke-width: 1; }
+.technical-radar-fill { fill: var(--gold); fill-opacity: .24; stroke: var(--gold); stroke-width: 2.5; stroke-linejoin: round; }
+.technical-radar-dot { fill: var(--gold-hi); stroke: var(--gold-lo); stroke-width: .65; }
+.technical-radar-label { fill: var(--ink-2); font-size: 16px; font-weight: 650; }
+.technical-radar-value { fill: var(--gold-hi); font-size: 22px; font-weight: 850; }
+.technical-radar-note { margin: 0; color: var(--muted); font-size: .88rem; text-align: center; }
+.roster-technical-button {
+  min-height: 36px;
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--gold-hi);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.roster-technical-button:hover { background: var(--panel-3); }
+.technical-editor { width: min(720px, 100vw - 24px); border-radius: var(--r-box); }
+#technicalEditorFields { min-width: 0; border: 0; padding: 0; margin: 0; }
+.technical-metadata-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.technical-metadata-fields label:last-child { grid-column: 1 / -1; }
+.technical-attribute-inputs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 18px; }
+.technical-attribute-group { min-width: 0; padding: 12px; margin: 0; border: 1px solid var(--line-2); border-radius: var(--r-ctl); }
+.technical-attribute-group legend { padding: 0 6px; color: var(--gold); font-weight: 800; }
+.technical-attribute-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.technical-editor label { min-width: 0; margin: 0; }
+.technical-editor input, .technical-editor select { width: 100%; }
+@media (max-width: 600px) {
+  .player-technical-panel { padding: 18px 12px 14px; }
+  .technical-identity { gap: 12px; flex-wrap: wrap; }
+  .technical-avatar { width: 76px; height: 76px; flex-basis: 76px; font-size: 1.8rem; }
+  .technical-edit { width: 100%; }
+  .technical-attribute-inputs { grid-template-columns: 1fr; }
+}
