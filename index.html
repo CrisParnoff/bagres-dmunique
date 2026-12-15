@@ -67,6 +67,7 @@
       <button class="tab active" data-tab="inicio" type="button"><svg class="icon" aria-hidden="true"><use href="#i-shield" /></svg><span>Início</span></button>
       <button class="tab" data-tab="partida" type="button"><svg class="icon" aria-hidden="true"><use href="#i-field" /></svg><span>Partida</span></button>
       <button class="tab admin-only" data-tab="jogadores" type="button"><svg class="icon" aria-hidden="true"><use href="#i-shirt" /></svg><span>Jogadores</span></button>
+      <button class="tab" data-tab="historico" type="button"><svg class="icon" aria-hidden="true"><use href="#i-archive" /></svg><span>Histórico</span></button>
       <button class="tab" data-tab="ranking" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trophy" /></svg><span>Ranking</span></button>
       <button class="tab" data-tab="stats" type="button"><svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg><span>Stats</span></button>
       <button class="tab" data-tab="destaques" type="button"><svg class="icon" aria-hidden="true"><use href="#i-flame" /></svg><span>Destaques</span></button>
@@ -143,7 +144,7 @@
           <div class="home-head">
             <h3 id="results-title">Últimas partidas</h3>
             <span class="home-head-date" id="homeResultsDate"></span>
-            <button class="text-button" type="button" data-home-tab="ranking" data-home-history>Ver histórico</button>
+            <button class="text-button" type="button" data-home-tab="historico">Ver histórico</button>
           </div>
           <div id="homeMatches"></div>
         </section>
@@ -388,16 +389,21 @@
           </form>
         </div>
 
-        <div class="card history-card">
-          <div class="section-heading">
-            <div>
-              <h3>Últimos jogos</h3>
-            </div>
-            <span class="pill" id="matchesCount">0 partidas</span>
-          </div>
-          <div id="matchesList" class="matches-list"></div>
-          <div class="empty-state" id="matchesEmpty">Nenhum placar registrado ainda.</div>
+      </section>
+
+      <section id="historico" class="view" aria-labelledby="history-title">
+        <div class="section-intro">
+          <h2 id="history-title">Histórico de partidas</h2>
+          <p class="muted">Consulte os resultados, as escalações e as premiações de cada rodada.</p>
         </div>
+        <div class="history-toolbar">
+          <label for="historyMonth">Período
+            <select id="historyMonth"><option value="all">Todos os meses</option></select>
+          </label>
+          <span class="pill" id="matchesCount">0 registros</span>
+        </div>
+        <div id="matchesList" class="history-list"></div>
+        <div class="empty-state" id="matchesEmpty">Nenhuma partida registrada neste período.</div>
       </section>
 
       <section id="stats" class="view" aria-labelledby="stats-page-title">

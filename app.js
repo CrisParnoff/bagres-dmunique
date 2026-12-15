@@ -1157,31 +1157,80 @@ function renderAnnualRanking() {
   renderRankingTable("#annualRankingBody", "#annualRankingEmpty", $("#annualRankingSort").value, totals, adminMode);
 }
 
-function renderMatches() {
-  $("#matchesCount").textContent = `${state.matches.length} ${state.matches.length === 1 ? "partida" : "partidas"}`;
-  $("#matchesEmpty").style.display = state.matches.length ? "none" : "block";
-  $("#matchesList").innerHTML = state.matches.map(match => `
-    <div class="match-row">
-      <span class="match-date">${new Date(`${match.date}T12:00:00`).toLocaleDateString("pt-BR")}${match.roundId ? `<small> · Jogo ${match.scheduleIndex + 1} · 10 min</small>` : ""}</span>
-      <b class="match-team kit-${(match.teamAKey || "A").toLowerCase()}">${escapeHtml(match.teamAName)}</b>
-      <span class="match-score">${match.scoreA} × ${match.scoreB}</span>
-      <b class="match-team kit-${(match.teamBKey || "B").toLowerCase()}">${escapeHtml(match.teamBName)}</b>
-      <button class="mini-button danger admin-only" data-delete-match="${match.id}" title="Excluir partida">×</button>
-      <div class="match-details">${awardSummary(match).replace(/^ · /, '')}${matchContributionDetails(match)}</div>
-    </div>`).join("");
-  $$('[data-delete-match]').forEach(button => button.addEventListener("click", () => deleteMatch(button.dataset.deleteMatch)));
+function historyEntries() {
+  const rounds = (state.rounds || []).map(round => ({
+    id: `round-${round.id}`, date: round.date, round, matches: roundMatches(round)
+  })).filter(entry => entry.matches.length || entry.round.closed);
+  const roundIds = new Set(rounds.map(entry => entry.round.id));
+  const matches = state.matches.filter(match => !roundIds.has(match.roundId)).map(match => ({
+    id: `match-${match.id}`, date: match.date, matches: [match]
+  }));
+  return [...rounds, ...matches].sort((a, b) => b.date.localeCompare(a.date));
 }
 
-function matchContributionDetails(match) {
-  const round = state.rounds?.find(round => round.id === match.roundId);
+function historyLineup(name, ids, keeperId, contributions) {
+  const players = [...(ids || [])].sort((a, b) => Number(b === keeperId) - Number(a === keeperId));
+  return `<section class="match-contribution-team history-team">
+    <h4>${escapeHtml(name)}</h4>
+    <div class="match-contribution-head"><span>Jogador</span><span>Gols</span><span>Ass.</span></div>
+    ${players.map(id => {
+      const player = homePlayer(id);
+      const line = contributions?.[id];
+      return `<div class="match-contribution-player"><span>${playerAvatar(player)}<b>${escapeHtml(player.name)}${id === keeperId ? '<small class="keeper-badge">Goleiro</small>' : ''}</b></span><strong>${line ? Number(line.goals) || 0 : '—'}</strong><strong>${line ? Number(line.assists) || 0 : '—'}</strong></div>`;
+    }).join("")}
+  </section>`;
+}
+
+function historyScore(match) {
+  return `<span class="history-score"><b>${escapeHtml(match.teamAName)}</b><strong>${match.scoreA} × ${match.scoreB}</strong><b>${escapeHtml(match.teamBName)}</b></span>`;
+}
+
+function historyDeleteButton(match) {
+  return adminMode ? `<button type="button" class="mini-button danger admin-only" data-delete-match="${escapeHtml(match.id)}" title="Excluir partida" aria-label="Excluir partida">×</button>` : '';
+}
+
+function historyCard(entry, opened) {
+  const {round, matches} = entry;
+  const match = matches[0];
+  const record = round || match;
+  const awards = awardSummary(record).replace(/^ · /, '');
+  let result, details;
   if (round) {
-    return `<details class="match-contribution-details"><summary>Rodada do dia · ${round.closed ? "encerrada" : "em andamento"}</summary>${round.closed ? `<p>Campeão: <b>${escapeHtml(round.names[round.championTeam])}</b>${awardSummary(round)}</p>` : ""}<p class="muted small">Gols e assistências gerais do dia, sem divisão por jogo.</p>${["A","B","C"].map(key => `<h4>${escapeHtml(round.names[key])}</h4>${round.teams[key].map(id => { const player = state.players.find(p => p.id === id); const c = round.contributions?.[id]; return c && (c.goals || c.assists) ? `<p>${escapeHtml(player?.name || "Jogador removido")}: ${c.goals} gols · ${c.assists} assistências</p>` : ""; }).join("")}`).join("")}</details>`;
+    const rows = roundStandings(round);
+    result = round.closed
+      ? `<strong class="history-champion">🏆 ${escapeHtml(round.names[round.championTeam])}</strong><span class="muted small">${rows.find(row => row.key === round.championTeam)?.points || 0} pontos</span>`
+      : '<strong>Rodada em andamento</strong>';
+    details = `<h4>Classificação do dia</h4><ol class="history-standings">${rows.map(row => `<li><b>${escapeHtml(row.name)}${round.closed && row.key === round.championTeam ? ' 🏆' : ''}</b><span>${row.wins}V · ${row.draws}E · ${row.losses}D</span><strong>${row.points} pts</strong></li>`).join("")}</ol>
+      <h4>Placares</h4><div class="history-games">${matches.slice().sort((a,b) => a.scheduleIndex - b.scheduleIndex).map(game => `<div class="history-game"><small>Jogo ${game.scheduleIndex + 1}</small>${historyScore(game)}${historyDeleteButton(game)}</div>`).join("")}</div>
+      <h4>Escalações e estatísticas do dia</h4><div class="match-contribution-grid history-lineups">${["A","B","C"].map(key => historyLineup(round.names[key], round.teams[key], round.keepers?.[key], round.contributions)).join("")}</div>`;
+  } else {
+    result = historyScore(match);
+    details = `<h4>Escalações e estatísticas</h4><div class="match-contribution-grid history-lineups">${historyLineup(match.teamAName, match.teamA, match.goalkeeperAId, match.contributions)}${historyLineup(match.teamBName, match.teamB, match.goalkeeperBId, match.contributions)}</div>
+      ${adminMode ? `<div class="history-admin">Excluir partida ${historyDeleteButton(match)}</div>` : ''}`;
   }
-  const team = (ids, name) => {
-    const entries = (ids || []).map(id => ({ player: state.players.find(player => player.id === id), contribution: match.contributions?.[id] })).filter(({contribution}) => contribution && (Number(contribution.goals) > 0 || Number(contribution.assists) > 0));
-    return `<section class="match-contribution-team"><h4>${escapeHtml(name)}</h4>${entries.length ? `<div class="match-contribution-head"><span>Jogador</span><span>Gols</span><span>Ass.</span></div>${entries.map(({player, contribution}) => `<div class="match-contribution-player"><span>${player ? playerAvatar(player) : ''}<b>${player ? escapeHtml(player.name) : 'Jogador removido'}</b></span><strong>${Number(contribution.goals) || 0}</strong><strong>${Number(contribution.assists) || 0}</strong></div>`).join('')}` : '<p class="muted small">Sem gols ou assistências individuais registrados.</p>'}</section>`;
-  };
-  return `<details class="match-contribution-details"><summary>Ver detalhes · gols e assistências</summary><div class="match-contribution-grid">${team(match.teamA, match.teamAName)}${team(match.teamB, match.teamBName)}</div></details>`;
+  return `<details class="card history-entry" data-history-entry="${escapeHtml(entry.id)}" ${opened ? "open" : ""}>
+    <summary><span class="history-date"><b>${homeDate(entry.date, {day:"2-digit",month:"2-digit",year:"numeric"})}</b><span class="muted small">${round ? `3 times · ${matches.length}/9 jogos` : '2 times'}</span></span>
+      <span class="history-result">${result}</span>
+      ${awards ? `<span class="history-awards">${awards}</span>` : ''}
+      <span class="history-chevron" aria-hidden="true">⌄</span>
+    </summary>
+    <div class="history-details">${details}</div>
+  </details>`;
+}
+
+function renderMatches() {
+  const entries = historyEntries();
+  const filter = $("#historyMonth");
+  const previous = filter.value;
+  const months = [...new Set(entries.map(entry => entry.date.slice(0,7)))];
+  filter.innerHTML = '<option value="all">Todos os meses</option>' + months.map(month => `<option value="${escapeHtml(month)}">${escapeHtml(homeDate(month + "-01", {month:"long",year:"numeric"}))}</option>`).join("");
+  filter.value = months.includes(previous) ? previous : "all";
+  const visible = entries.filter(entry => filter.value === "all" || entry.date.startsWith(filter.value));
+  const expanded = new Set($$("#matchesList [data-history-entry][open]").map(item => item.dataset.historyEntry));
+  $("#matchesCount").textContent = homeCount(visible.length, "registro", "registros");
+  $("#matchesEmpty").style.display = visible.length ? "none" : "block";
+  $("#matchesList").innerHTML = visible.map(entry => historyCard(entry, expanded.has(entry.id))).join("");
+  $$('[data-delete-match]').forEach(button => button.addEventListener("click", () => deleteMatch(button.dataset.deleteMatch)));
 }
 
 function awardSummary(match) {
@@ -1875,6 +1924,7 @@ $("#annualRankingSort").addEventListener("change", renderAnnualRanking);
 $("#annualRankingYear").addEventListener("change", renderAnnualRanking);
 $("#rivalryFirst").addEventListener("change", renderRivalry);
 $("#rivalrySecond").addEventListener("change", renderRivalry);
+$("#historyMonth").addEventListener("change", renderMatches);
 $("#playerStatsSelect").addEventListener("change", renderPlayerStats);
 $("#playerStatsYear").addEventListener("change", renderPlayerStats);
 $("#playerStatsPeriod").addEventListener("change", renderPlayerStats);
@@ -2066,7 +2116,6 @@ $("#resetData").addEventListener("click", async () => {
 
 $$("[data-home-tab]").forEach(button => button.addEventListener("click", () => {
   setTab(button.dataset.homeTab);
-  if (button.hasAttribute("data-home-history")) $(".history-card").scrollIntoView({ behavior: "smooth", block: "start" });
 }));
 
 render();

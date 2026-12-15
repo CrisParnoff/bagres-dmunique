@@ -356,3 +356,29 @@ assert.ok(run("$('#annualRankingBody').innerHTML").indexOf('Volume') < run("$('#
 run(`$('#annualRankingSort').value='goals';renderAnnualRanking();`);
 assert.ok(run("$('#annualRankingPodium').innerHTML").indexOf('Volume') < run("$('#annualRankingPodium').innerHTML").indexOf('Eficiente'),'other rankings unchanged');
 console.log('Passed: wins ranking primary metric, win-rate tie-break, podium, equal-rate fallback and zero games.');
+
+// The history presents a three-team day once, with all its fixtures and roster.
+fixture(6);
+run(`
+state.rounds=[{id:"day",date:"2026-12-10",closed:true,championTeam:"A",names:{A:"Campeão",B:"Branco",C:"Vermelho"},teams:{A:["p0","p1"],B:["p2","p3"],C:["p4","p5"]},keepers:{A:"p1"},contributions:{p0:{goals:3,assists:2}},mvpPlayerId:"p0",bolaMurchaPlayerId:"p3"}];
+state.matches=Array.from({length:9},(_,i)=>{const [a,b]=roundSchedule[i].split("-");const r=state.rounds[0];return {id:"game"+i,date:r.date,roundId:r.id,scheduleIndex:i,teamAKey:a,teamBKey:b,teamAName:r.names[a],teamBName:r.names[b],teamA:r.teams[a],teamB:r.teams[b],scoreA:2,scoreB:1};});
+state.matches.push({id:"old",date:"2026-11-12",teamAName:"Antigo A",teamBName:"Antigo B",teamA:["p0"],teamB:["p2"],scoreA:5,scoreB:4,contributions:{}});
+adminMode=false;
+$("#historyMonth").value="all";
+renderMatches();
+`);
+assert.equal(run('historyEntries().length'),2);
+assert.equal(run('historyEntries()[0].date'),'2026-12-10');
+const historyMarkup = node('#matchesList').innerHTML;
+assert.equal((historyMarkup.match(/data-history-entry=/g)||[]).length,2);
+assert.equal((historyMarkup.match(/class="history-game"/g)||[]).length,9);
+assert.ok(historyMarkup.includes('MVP: Jogador 0'));
+assert.ok(historyMarkup.includes('Bagre: Jogador 3'));
+assert.ok(historyMarkup.indexOf('Jogador 1',historyMarkup.indexOf('Escalações e estatísticas do dia')) < historyMarkup.indexOf('Jogador 0',historyMarkup.indexOf('Escalações e estatísticas do dia')));
+assert.ok(!historyMarkup.includes('data-delete-match'),'public history does not include admin actions');
+run('$("#historyMonth").value="2026-11";renderMatches();');
+assert.ok(node('#matchesList').innerHTML.includes('Antigo A'));
+assert.ok(!node('#matchesList').innerHTML.includes('data-history-entry="round-day"'));
+run('adminMode=true;renderMatches();');
+assert.ok(node('#matchesList').innerHTML.includes('data-delete-match="old"'));
+console.log('Passed: chronological history, grouped rounds, filter, goalkeeper first, awards and admin actions.');
