@@ -479,7 +479,10 @@
           <div class="technical-metadata-fields">
             <label>Pé dominante<select id="technicalDominantFoot" name="dominantFoot"><option value="">A definir</option><option>Direito</option><option>Esquerdo</option><option>Ambidestro</option></select></label>
             <label>Posição preferida<select id="technicalPosition" name="position"><option value="">A definir</option><option>Fixo</option><option>Ala</option><option>Pivô</option><option>Goleiro</option><option>Universal</option></select></label>
-            <label>Estilo de jogo<input type="text" id="technicalPlayStyle" name="playStyle" maxlength="60" placeholder="Ex.: Armador" /></label>
+          </div>
+          <div id="technicalLegacyStyle" class="technical-legacy-style hidden">
+            <p>Estilo cadastrado <strong id="technicalLegacyStyleName"></strong></p>
+            <label><input type="checkbox" id="removeTechnicalLegacyStyle" name="removeLegacyPlayStyle" /> Remover este estilo</label>
           </div>
           <div id="technicalAttributeInputs" class="technical-attribute-inputs"></div>
         </fieldset>

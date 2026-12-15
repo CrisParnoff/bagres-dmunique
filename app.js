@@ -42,6 +42,11 @@ const TECHNICAL_ATTRIBUTES = {
   goalkeeper: [["reflexes", "Reflexos"], ["saves", "Defesas"], ["positioning", "Posicionamento"], ["distribution", "Reposição"], ["physical", "Físico"], ["rushing", "Saída do gol"]]
 };
 const TECHNICAL_ROLES = { line: "Linha", goalkeeper: "Goleiro" };
+const TECHNICAL_PLAY_STYLES = {
+  line: ["Finalizador", "Armador", "Driblador", "Veloz", "Marcador", "Físico", "Inteligência tática", "Versátil", "Líder", "Parede"],
+  goalkeeper: ["Muralha", "Reflexos rápidos", "Goleiro-linha", "Boa reposição", "Especialista no mano a mano", "Organizador da defesa", "Saída de gol"]
+};
+const MAX_TECHNICAL_STYLES = 3;
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -809,9 +814,16 @@ function technicalRadar(player, role) {
   </svg>${!filled ? '<p class="technical-radar-note">Avaliação ainda não cadastrada.</p>' : !complete ? '<p class="technical-radar-note">Avaliação em preenchimento.</p>' : ""}`;
 }
 
+function technicalRoleContent(player, role) {
+  const styles = player.technicalProfile?.playStyles?.[role] || [];
+  return `${styles.length ? `<ul class="technical-style-tags" aria-label="Estilos de jogo em ${TECHNICAL_ROLES[role]}">${styles.map(style => `<li>${escapeHtml(style)}</li>`).join("")}</ul>` : ""}
+    ${technicalRadar(player, role)}`;
+}
+
 function technicalPanel(player) {
   const profile = player.technicalProfile || {};
-  const metadata = [["Pé dominante", profile.dominantFoot], ["Posição", profile.position], ["Estilo de jogo", profile.playStyle]];
+  const metadata = [["Pé dominante", profile.dominantFoot], ["Posição", profile.position]];
+  if (profile.playStyle) metadata.push(["Estilo cadastrado", profile.playStyle]);
   return `<section id="playerTechnicalPanel" class="player-technical-panel hidden" aria-label="Perfil técnico">
     <header class="technical-identity">
       ${playerAvatar(player, "technical-avatar")}
@@ -823,7 +835,7 @@ function technicalPanel(player) {
     <div class="technical-role-tabs" role="group" aria-label="Posição avaliada">
       ${Object.entries(TECHNICAL_ROLES).map(([role, label]) => `<button type="button" data-technical-role="${role}" aria-pressed="${technicalRole === role}">${label}</button>`).join("")}
     </div>
-    <div id="technicalRadarContent" class="technical-radar-content">${technicalRadar(player, technicalRole)}</div>
+    <div id="technicalRadarContent" class="technical-radar-content">${technicalRoleContent(player, technicalRole)}</div>
   </section>`;
 }
 
@@ -846,15 +858,31 @@ function openTechnicalEditor(playerId) {
   $("#technicalEditorTitle").textContent = `Perfil técnico · ${player.name}`;
   $("#technicalDominantFoot").value = profile.dominantFoot || "";
   $("#technicalPosition").value = profile.position || "";
-  $("#technicalPlayStyle").value = profile.playStyle || "";
+  $("#technicalLegacyStyle").classList.toggle("hidden", !profile.playStyle);
+  $("#technicalLegacyStyleName").textContent = profile.playStyle || "";
+  $("#removeTechnicalLegacyStyle").checked = false;
   $("#technicalAttributeInputs").innerHTML = Object.entries(TECHNICAL_ATTRIBUTES).map(([role, fields]) => `
     <fieldset class="technical-attribute-group"><legend>${TECHNICAL_ROLES[role]}</legend>
       <div class="technical-attribute-grid">${fields.map(([key, label]) => `<label>${label}
         <input type="number" inputmode="numeric" min="0" max="99" step="1" placeholder="—" name="${role}.${key}" value="${technicalScore(profile[role]?.[key]) ?? ""}" />
       </label>`).join("")}</div>
+      <div class="technical-style-options" role="group" aria-label="Estilos de jogo · ${TECHNICAL_ROLES[role]}">
+        <p>Estilos de jogo <span>Até ${MAX_TECHNICAL_STYLES}</span></p>
+        ${TECHNICAL_PLAY_STYLES[role].map(style => `<label class="technical-style-option">
+          <input type="checkbox" name="${role}.styles" data-technical-style="${role}" value="${escapeHtml(style)}"${profile.playStyles?.[role]?.includes(style) ? " checked" : ""} />
+          <span>${escapeHtml(style)}</span>
+        </label>`).join("")}
+      </div>
     </fieldset>`).join("");
+  for (const role of Object.keys(TECHNICAL_ROLES)) updateTechnicalStyleOptions(role);
   $("#technicalEditorError").classList.add("hidden");
   openDialog($("#technicalProfileDialog"));
+}
+
+function updateTechnicalStyleOptions(role) {
+  const choices = $$("[data-technical-style]").filter(choice => choice.dataset.technicalStyle === role);
+  const atLimit = choices.filter(choice => choice.checked).length >= MAX_TECHNICAL_STYLES;
+  choices.forEach(choice => { choice.disabled = atLimit && !choice.checked; });
 }
 
 async function saveTechnicalProfile(event) {
@@ -865,11 +893,17 @@ async function saveTechnicalProfile(event) {
   const form = event.currentTarget;
   const fields = new FormData(form);
   const profile = {};
-  for (const key of ["dominantFoot", "position", "playStyle"]) {
+  const priorStyle = player.technicalProfile?.playStyle;
+  if (priorStyle && !fields.has("removeLegacyPlayStyle")) profile.playStyle = priorStyle;
+  for (const key of ["dominantFoot", "position"]) {
     const value = String(fields.get(key) || "").trim();
     if (value) profile[key] = value;
   }
+  const playStyles = {};
   for (const [role, attributes] of Object.entries(TECHNICAL_ATTRIBUTES)) {
+    const picked = [...new Set(fields.getAll(`${role}.styles`))];
+    if (picked.length > MAX_TECHNICAL_STYLES || picked.some(style => !TECHNICAL_PLAY_STYLES[role].includes(style))) return;
+    if (picked.length) playStyles[role] = picked;
     const scores = {};
     for (const [key] of attributes) {
       const value = fields.get(`${role}.${key}`);
@@ -880,6 +914,7 @@ async function saveTechnicalProfile(event) {
     }
     if (Object.keys(scores).length) profile[role] = scores;
   }
+  if (Object.keys(playStyles).length) profile.playStyles = playStyles;
   const previous = player.technicalProfile;
   if (Object.keys(profile).length) player.technicalProfile = profile;
   else delete player.technicalProfile;
@@ -973,7 +1008,7 @@ function renderPlayerStats() {
   $$("[data-technical-role]").forEach(button => button.addEventListener("click", () => {
     technicalRole = button.dataset.technicalRole;
     $$("[data-technical-role]").forEach(control => control.setAttribute("aria-pressed", String(control === button)));
-    $("#technicalRadarContent").innerHTML = technicalRadar(player, technicalRole);
+    $("#technicalRadarContent").innerHTML = technicalRoleContent(player, technicalRole);
   }));
   $("[data-technical-edit]")?.addEventListener("click", () => openTechnicalEditor(player.id));
   $("#playerStatsGrid").innerHTML = groups.map(([title, metrics]) => `<article class="stats-group"><h4>${title}</h4><dl>${metrics.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl></article>`).join("");
@@ -2084,6 +2119,10 @@ $("#rivalryFirst").addEventListener("change", renderRivalry);
 $("#rivalrySecond").addEventListener("change", renderRivalry);
 $("#historyMonth").addEventListener("change", renderMatches);
 $("#technicalProfileForm").addEventListener("submit", saveTechnicalProfile);
+$("#technicalAttributeInputs").addEventListener("change", event => {
+  const role = event.target.dataset.technicalStyle;
+  if (role) updateTechnicalStyleOptions(role);
+});
 $("#technicalProfileDialog").addEventListener("cancel", event => { if (technicalEditorSaving) event.preventDefault(); });
 $("#playerStatsSelect").addEventListener("change", renderPlayerStats);
 $("#playerStatsYear").addEventListener("change", renderPlayerStats);

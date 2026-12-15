@@ -385,13 +385,15 @@ console.log('Passed: chronological history, grouped rounds, filter, goalkeeper f
 
 // Technical profiles remain optional, independent of team balance and public only as declared.
 const technicalSample = {dominantFoot:'Direito',position:'Ala',playStyle:'Armador',line:{speed:0,finishing:99,dribbling:70,passing:80,physical:60,marking:67},goalkeeper:{reflexes:85}};
-const withTechnical = mutate(s => { s.players[0].technicalProfile = technicalSample; });
+const technicalStyles = {line:['Parede','Marcador','Finalizador'],goalkeeper:['Muralha']};
+assert.ok(valid(mutate(s => { s.players[0].technicalProfile = technicalSample; })), 'existing profiles with free-text styles stay valid');
+const withTechnical = mutate(s => { s.players[0].technicalProfile = {...technicalSample,playStyles:technicalStyles}; });
 assert.ok(valid(withTechnical));
 backend.sample = withTechnical;
-assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(publicState(sample).players[0].technicalProfile)',backend)),technicalSample);
+assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(publicState(sample).players[0].technicalProfile)',backend)),{...technicalSample,playStyles:technicalStyles});
 assert.equal(vm.runInContext('publicState(sample).players[0].rating',backend),undefined);
 assert.equal(vm.runInContext('publicState(sample).players[0].goalkeeperRating',backend),undefined);
-for (const invalid of [{line:{speed:-1}},{goalkeeper:{reflexes:100}},{line:{speed:2.5}},{line:{speed:"80"}},{line:{overall:80}},{height:180},{dominantFoot:"Outro"},[],{playStyle:"x".repeat(61)}]) {
+for (const invalid of [{playStyles:{line:["Muralha"]}},{playStyles:{goalkeeper:["Parede"]}},{playStyles:{line:["Parede","Parede"]}},{playStyles:{line:["Parede","Marcador","Finalizador","Líder"]}},{playStyles:{line:"Parede"}},{line:{speed:-1}},{goalkeeper:{reflexes:100}},{line:{speed:2.5}},{line:{speed:"80"}},{line:{overall:80}},{height:180},{dominantFoot:"Outro"},[],{playStyle:"x".repeat(61)}]) {
   assert.equal(valid(mutate(s => { s.players[0].technicalProfile = invalid; })),false);
 }
 fixture(2);
@@ -412,9 +414,14 @@ run('adminMode=true;openTechnicalEditor("p0");');
 assert.equal(node('#technicalDominantFoot').value,'Direito');
 assert.match(node('#technicalAttributeInputs').innerHTML,/name="line.speed" value="0"/);
 assert.match(run('technicalPanel(state.players[0])'),/data-technical-edit/);
-context.FormData = class { constructor(form){this.form=form;} get(key){return this.form.values[key] ?? null;} };
+context.FormData = class {
+  constructor(form){this.form=form;}
+  get(key){return this.form.values[key] ?? null;}
+  has(key){return Object.hasOwn(this.form.values,key);}
+  getAll(key){return this.form.values[key] || [];}
+};
 node('#technicalProfileDialog').close = () => {};
-context.technicalEvent = {preventDefault(){},currentTarget:{values:{dominantFoot:'Esquerdo',position:'Fixo',playStyle:'Marcador','line.speed':'99','goalkeeper.reflexes':'0'},querySelectorAll(){return [];}}};
+context.technicalEvent = {preventDefault(){},currentTarget:{values:{dominantFoot:'Esquerdo',position:'Fixo','line.styles':technicalStyles.line,'goalkeeper.styles':technicalStyles.goalkeeper,'line.speed':'99','goalkeeper.reflexes':'0'},querySelectorAll(){return [];}}};
 run('persist=async()=>true;');
 await run('saveTechnicalProfile(technicalEvent)');
 assert.equal(run('state.players[0].technicalProfile.line.speed'),99);
@@ -422,6 +429,14 @@ assert.equal(run('state.players[0].technicalProfile.goalkeeper.reflexes'),0);
 assert.equal(run('state.players[0].technicalProfile.line.finishing'),undefined);
 assert.equal(run('state.players[0].rating'),1);
 assert.equal(run('state.players[0].goalkeeperRating'),4);
+assert.equal(run('state.players[0].technicalProfile.playStyle'),'Armador','legacy style is retained when editing');
+assert.equal(node('#technicalLegacyStyleName').textContent,'Armador');
+assert.match(node('#technicalAttributeInputs').innerHTML,/name="line.styles" data-technical-style="line" value="Parede"/);
+assert.match(run('technicalRoleContent(state.players[0],"line")'),/<li>Parede<\/li>/);
+assert.doesNotMatch(run('technicalRoleContent(state.players[0],"goalkeeper")'),/<li>Parede<\/li>/);
+assert.match(run('technicalRoleContent(state.players[0],"goalkeeper")'),/<li>Muralha<\/li>/);
+run('openTechnicalEditor("p0");');
+assert.match(node('#technicalAttributeInputs').innerHTML,/value="Parede" checked/);
 const savedTechnical = run('JSON.stringify(state.players[0].technicalProfile)');
 context.technicalEvent.currentTarget.values['line.speed']='30';
 run('persist=async()=>false;');

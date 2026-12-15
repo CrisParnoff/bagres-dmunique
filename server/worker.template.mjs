@@ -70,6 +70,20 @@ async function login(request, env, url) {
   return response;
 }
 
+const TECHNICAL_PLAY_STYLES = {
+  line: ["Finalizador", "Armador", "Driblador", "Veloz", "Marcador", "Físico", "Inteligência tática", "Versátil", "Líder", "Parede"],
+  goalkeeper: ["Muralha", "Reflexos rápidos", "Goleiro-linha", "Boa reposição", "Especialista no mano a mano", "Organizador da defesa", "Saída de gol"]
+};
+const MAX_TECHNICAL_STYLES = 3;
+
+function validTechnicalPlayStyles(playStyles) {
+  if (!playStyles || typeof playStyles !== "object" || Array.isArray(playStyles)) return false;
+  return Object.entries(playStyles).every(([role, styles]) =>
+    Object.hasOwn(TECHNICAL_PLAY_STYLES, role) && Array.isArray(styles) &&
+    styles.length <= MAX_TECHNICAL_STYLES && new Set(styles).size === styles.length &&
+    styles.every(style => TECHNICAL_PLAY_STYLES[role].includes(style)));
+}
+
 function validTechnicalProfile(profile) {
   if (profile == null) return true;
   const isObject = value => value && typeof value === "object" && !Array.isArray(value);
@@ -81,6 +95,7 @@ function validTechnicalProfile(profile) {
   return Object.entries(profile).every(([key, value]) => {
     if (key === "dominantFoot") return ["Direito", "Esquerdo", "Ambidestro"].includes(value);
     if (key === "position") return ["Fixo", "Ala", "Pivô", "Goleiro", "Universal"].includes(value);
+    if (key === "playStyles") return validTechnicalPlayStyles(value);
     if (key === "playStyle") return typeof value === "string" && value.length <= 60 && value.trim().length > 0;
     if (!Object.hasOwn(fields, key) || !isObject(value)) return false;
     return Object.entries(value).every(([attribute, score]) =>
