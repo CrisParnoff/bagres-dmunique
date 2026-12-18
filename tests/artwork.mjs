@@ -10,12 +10,19 @@ for(const [selector,value] of [['#artStart','21:30'],['#artEnd','23:00'],['#artV
 const data=run('artworkData()');assert.equal(data.date,'2026-10-08');assert.equal(data.teams.length,3);assert.equal(data.teams[0].players.length,5);
 run('state.players[0].team=null;');assert.throws(()=>run('artworkData()'),/Distribua/);run('state.players[0].team="A";state.players[0].fixedGoalkeeper=true;state.players[0].photoKey="players/p0/photo";');
 const photoData=run('artworkData()');assert.equal(photoData.teams[0].players[0].photoUrl,'/player-photos/players/p0/photo');assert.equal(photoData.teams[0].players[0].fixedGoalkeeper,true);
-const logo={width:500,height:500}, photo={width:600,height:900};const drawn=[],texts=[];
+const logo={width:500,height:500}, portrait={width:600,height:900}, landscape={width:1200,height:600}, square={width:500,height:500};
+const drawn=[],texts=[];
 const gradient={addColorStop(){}};
-context.ctx={createLinearGradient:()=>gradient,createRadialGradient:()=>gradient,beginPath(){},roundRect(){},fill(){},stroke(){},fillRect(){},save(){},restore(){},translate(){},rotate(){},arc(){},clip(){},measureText(value){return {width:value.length*8};},fillText(value){texts.push(value);},drawImage(...args){drawn.push(args);}};
-context.poster=photoData;context.images={logo,photos:new Map([['p0',photo]])};
+context.ctx={createLinearGradient:()=>gradient,createRadialGradient:()=>gradient,beginPath(){},roundRect(){},fill(){},stroke(){},fillRect(){},save(){},restore(){},translate(){},rotate(){},measureText(value){return {width:value.length*8};},fillText(value){texts.push(value);},drawImage(...args){drawn.push(args);}};
+context.poster=photoData;context.images={logo,photos:new Map([['p0',portrait],['p3',landscape],['p6',square]])};
 run('drawTeamArtwork(ctx,poster,images);');
-assert.equal(drawn[0][0],logo);assert.equal(drawn[1][0],photo);assert.equal(drawn.length,2,'uses the exact uploaded photograph; initials replace only missing photos');
+assert.deepEqual(drawn,[
+  [logo,62,78,180,180],
+  [portrait,69,788,44,66],
+  [landscape,58,910.5,66,33],
+  [square,58,1000,66,66]
+],'preserves the entire photograph and centers it inside the square frame');
+assert.ok(texts.includes('J9'),'initials replace missing photos');
 assert.ok(texts.includes('GOLEIRO FIXO'));assert.ok(texts.includes('08/10/2026'));assert.ok(texts.includes('21:30 ÀS 23:00'));assert.ok(texts.includes('3 TIMES · 9 JOGOS DE 10 MINUTOS'));
 assert.equal(context.ctx.imageSmoothingQuality,'high');
-console.log('Passed: active roster/date, assigned teams validation, original photo mapping/crop, goalkeeper label, metadata and high quality image scaling.');
+console.log('Passed: active roster/date, assigned teams validation, square framing of full photos, goalkeeper label, metadata and high quality image scaling.');

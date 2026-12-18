@@ -37,10 +37,17 @@ function drawTeamArtwork(ctx, data, images) {
     orderedPlayers.forEach((player,i)=>{
       const rowY=y+118+i*rowHeight, avatarSize=Math.min(count===3?66:76,rowHeight-16), avatarX=x+18, avatarY=rowY+(rowHeight-avatarSize)/2;
       box(x+10,rowY+3,cardWidth-20,rowHeight-7,12,index===1?'#ffffff':'rgba(0,0,0,.20)');
-      ctx.save();ctx.beginPath();ctx.arc(avatarX+avatarSize/2,avatarY+avatarSize/2,avatarSize/2,0,Math.PI*2);ctx.clip();
+      ctx.fillStyle=color.avatar;
+      ctx.fillRect(avatarX,avatarY,avatarSize,avatarSize);
       const photo=images.photos.get(player.id);
-      if(photo){const crop=Math.min(photo.width,photo.height);ctx.drawImage(photo,(photo.width-crop)/2,(photo.height-crop)/2,crop,crop,avatarX,avatarY,avatarSize,avatarSize);}else{ctx.fillStyle=color.avatar;ctx.fillRect(avatarX,avatarY,avatarSize,avatarSize);text(player.initials,avatarX+avatarSize/2,avatarY+avatarSize/2,22,color.text,avatarSize-8,'center');}
-      ctx.restore();
+      if(photo){
+        const scale=Math.min(avatarSize/photo.width,avatarSize/photo.height);
+        const photoWidth=photo.width*scale, photoHeight=photo.height*scale;
+        const photoX=avatarX+(avatarSize-photoWidth)/2, photoY=avatarY+(avatarSize-photoHeight)/2;
+        ctx.drawImage(photo,photoX,photoY,photoWidth,photoHeight);
+      }else{
+        text(player.initials,avatarX+avatarSize/2,avatarY+avatarSize/2,22,color.text,avatarSize-8,'center');
+      }
       const nameX=avatarX+avatarSize+12;
       text(player.name,nameX,rowY+rowHeight/2-(player.fixedGoalkeeper?9:0),count===3?25:30,color.text,x+cardWidth-nameX-18);
       if(player.fixedGoalkeeper)text('GOLEIRO FIXO',nameX,rowY+rowHeight/2+20,15,index===1?'#806211':'#e7c56d',x+cardWidth-nameX-18);
