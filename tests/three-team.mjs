@@ -458,12 +458,13 @@ state.matches = [
 state.rounds = [{id:"open",date:"2026-12-24",closed:false}];
 renderHomeAwards();
 `);
-let weekly = node('#homeMatchHighlights').innerHTML;
+let weekly = node('#homeAwards').innerHTML;
+assert.match(weekly,/award-craque[\s\S]*award-bagre[\s\S]*award-highlight is-shared[\s\S]*award-photo-shared/);
 assert.match(weekly,/datetime="2026-12-17"/);
 assert.match(weekly,/Jogador 0[\s\S]*3 participações · 1 gol \+ 2 assistências/);
 assert.match(weekly,/Jogador 2[\s\S]*3 participações · 2 gols \+ 1 assistência/);
 assert.match(weekly,/Jogador 1[\s\S]*2 gols sofridos/);
-assert.doesNotMatch(weekly,/Jogador [345]/);
+assert.doesNotMatch(weekly.slice(weekly.indexOf("award-highlight")),/Jogador [345]/);
 assert.match(node('#homeAwards').innerHTML,/Jogador 4/);
 
 run(`
@@ -477,12 +478,12 @@ state.matches = roundSchedule.map((pair,index)=>{
 });
 renderHomeAwards();
 `);
-weekly = node('#homeMatchHighlights').innerHTML;
+weekly = node('#homeAwards').innerHTML;
 assert.match(weekly,/datetime="2026-12-24"/);
 assert.match(weekly,/Jogador 4[\s\S]*4 participações · 3 gols \+ 1 assistência/);
 assert.match(weekly,/Jogador 5[\s\S]*0 gols sofridos/);
-assert.doesNotMatch(weekly,/Jogador [0123]/);
+assert.doesNotMatch(weekly.slice(weekly.indexOf("award-highlight")),/Jogador [0123]/);
 run('state.rounds[0].keepers={};state.rounds[0].contributions={};renderHomeAwards();');
-assert.match(node('#homeMatchHighlights').innerHTML,/Nenhuma participação em gol registrada/);
-assert.match(node('#homeMatchHighlights').innerHTML,/Nenhum goleiro fixo registrado/);
+assert.match(node('#homeAwards').innerHTML,/Nenhuma participação em gol registrada/);
+assert.match(node('#homeAwards').innerHTML,/Nenhum goleiro fixo registrado/);
 console.log('Passed: latest completed matchday highlights, shared lead, voting independence, three-team totals and missing stats.');

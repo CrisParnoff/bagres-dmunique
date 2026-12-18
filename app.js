@@ -287,18 +287,21 @@ function homeAwardDays() {
   return days.sort((a, b) => b.date.localeCompare(a.date));
 }
 
+function homeAwardPhoto(player) {
+  return player.photoKey
+    ? `<img src="${photoUrl(player)}" alt="Foto de ${escapeHtml(player.name)}" decoding="async" />`
+    : `<span class="award-initials" aria-hidden="true">${escapeHtml(initials(player.name))}</span>`;
+}
+
 function homeAwardFigure(kind, playerId, day) {
   const player = homePlayer(playerId);
   const { goals, assists } = day.line(playerId);
   const numbers = [goals && homeCount(goals, "gol", "gols"), assists && homeCount(assists, "assistência", "assistências")].filter(Boolean);
   const team = day.team(playerId);
   const detail = numbers.length ? numbers.join(" · ") : !team ? "Fora da escalação" : kind === "craque" ? "Escolhido o melhor em campo" : "Passou em branco";
-  const photo = player.photoKey
-    ? `<img src="${photoUrl(player)}" alt="Foto de ${escapeHtml(player.name)}" decoding="async" />`
-    : `<span class="award-initials" aria-hidden="true">${escapeHtml(initials(player.name))}</span>`;
   const title = kind === "craque" ? "Craque da semana" : "Bagre da semana";
   return `<figure class="award award-${kind}">
-    <div class="award-photo">${photo}${kind === "bagre" ? '<span class="award-stamp" aria-hidden="true">Bagre</span>' : ""}</div>
+    <div class="award-photo">${homeAwardPhoto(player)}${kind === "bagre" ? '<span class="award-stamp" aria-hidden="true">Bagre</span>' : ""}</div>
     <figcaption>
       <span class="award-title"><svg class="icon" aria-hidden="true"><use href="#i-${kind === "craque" ? "crown" : "catfish"}" /></svg>${title}</span>
       <strong class="award-name">${escapeHtml(player.name)}</strong>
@@ -308,14 +311,10 @@ function homeAwardFigure(kind, playerId, day) {
   </figure>`;
 }
 
-function renderHomeMatchHighlights(awardDate) {
-  const target = $("#homeMatchHighlights");
+function homeMatchHighlightFigures(awardDate) {
   const completed = historyEntries().filter(({ date, round }) => date && (!round || round.closed));
   const date = completed[0]?.date;
-  if (!date) {
-    target.innerHTML = "";
-    return;
-  }
+  if (!date) return "";
 
   const matches = completed.filter(entry => entry.date === date).flatMap(entry => entry.matches);
   const totals = rankingStatsForMatches(matches);
@@ -327,31 +326,36 @@ function renderHomeMatchHighlights(awardDate) {
   const leastConceded = keepers.filter(({ stats }) => goalkeeperOrder(stats, keepers[0].stats) === 0);
   const multipleGames = keepers.some(({ stats }) => stats.goalkeeperGames > 1);
 
-  const highlight = (title, icon, leaders, detail, empty) => `<section class="resenha-highlight">
-    <h4><svg class="icon" aria-hidden="true"><use href="#i-${icon}" /></svg>${title}</h4>
-    ${leaders.length ? `<ul>${leaders.map(({ player, stats }) => `<li>
-      ${playerAvatar(player)}
-      <div><strong>${escapeHtml(player.name)}</strong><span>${detail(stats)}</span></div>
-    </li>`).join("")}</ul>` : `<p class="muted">${empty}</p>`}
-  </section>`;
-  target.innerHTML = `<div class="resenha-highlights-head">
-    <h3>Destaques do último jogo</h3>
-    ${date !== awardDate ? `<time datetime="${escapeHtml(date)}">${homeDayLabel(date)}</time>` : ""}
-  </div>
-  <div class="resenha-highlights-grid">
-    ${highlight("Mais participações em gols", "ball", attackers,
-      stats => `${homeCount(mostInvolvements, "participação", "participações")} · ${homeCount(stats.goals, "gol", "gols")} + ${homeCount(stats.assists, "assistência", "assistências")}`,
-      "Nenhuma participação em gol registrada.")}
-    ${highlight("Goleiro menos vazado", "glove", leastConceded,
+  const dateLabel = date !== awardDate ? `<time class="award-team" datetime="${escapeHtml(date)}">${homeDayLabel(date)}</time>` : "";
+  const highlight = (title, icon, leaders, detail, empty) => {
+    const shared = leaders.length > 1;
+    const photo = shared
+      ? leaders.slice(0, 4).map(({ player }) => `<div>${homeAwardPhoto(player)}</div>`).join("")
+      : leaders.length ? homeAwardPhoto(leaders[0].player) : `<svg class="icon" aria-hidden="true"><use href="#i-${icon}" /></svg>`;
+    return `<figure class="award award-highlight${shared ? " is-shared" : ""}${leaders.length ? "" : " is-vacant"}">
+      <div class="award-photo${shared ? " award-photo-shared" : ""}">${photo}</div>
+      <figcaption>
+        <span class="award-title"><svg class="icon" aria-hidden="true"><use href="#i-${icon}" /></svg>${title}</span>
+        ${leaders.length ? leaders.map(({ player, stats }) => `<div class="award-leader">
+          <strong class="award-name">${escapeHtml(player.name)}</strong>
+          <span class="award-detail">${detail(stats)}</span>
+        </div>`).join("") : `<span class="award-detail">${empty}</span>`}
+        ${dateLabel}
+      </figcaption>
+    </figure>`;
+  };
+  return highlight("Mais participações em gols", "ball", attackers,
+    stats => `${homeCount(mostInvolvements, "participação", "participações")} · ${homeCount(stats.goals, "gol", "gols")} + ${homeCount(stats.assists, "assistência", "assistências")}`,
+    "Nenhuma participação em gol registrada.")
+    + highlight("Goleiro menos vazado", "glove", leastConceded,
       stats => `${homeCount(stats.goalkeeperConceded, "gol sofrido", "gols sofridos")}${multipleGames ? ` · média de ${goalkeeperAverage(stats)} por jogo` : ""}`,
-      "Nenhum goleiro fixo registrado.")}
-  </div>`;
+      "Nenhum goleiro fixo registrado.");
 }
 
 function renderHomeAwards() {
   const day = homeAwardDays()[0];
   $("#homeAwardsDate").textContent = day ? `Jogo de ${homeDayLabel(day.date)}` : "";
-  $("#homeAwards").innerHTML = day
+  const awards = day
     ? homeAwardFigure("craque", day.mvpId, day) + homeAwardFigure("bagre", day.bagreId, day)
     : ["craque", "bagre"].map(kind => `<figure class="award award-${kind} is-vacant">
       <div class="award-photo"><span class="award-initials" aria-hidden="true">?</span></div>
@@ -361,7 +365,7 @@ function renderHomeAwards() {
         <span class="award-team">Sai junto com o primeiro placar registrado.</span>
       </figcaption>
     </figure>`).join("");
-  renderHomeMatchHighlights(day?.date);
+  $("#homeAwards").innerHTML = awards + homeMatchHighlightFigures(day?.date);
 }
 
 function renderHomePodium(field, target, singular, plural, monthName, stats) {
