@@ -446,3 +446,43 @@ run('adminMode=false;persist=async()=>true;');
 await run('saveTechnicalProfile(technicalEvent)');
 assert.equal(run('JSON.stringify(state.players[0].technicalProfile)'),savedTechnical);
 console.log('Passed: technical profile validation, independent public attributes, empty/partial ratings, admin editor, save and rollback.');
+
+// Resenha highlights come from the latest completed matchday, even while voting is pending.
+fixture(6);
+run(`
+state.matches = [
+  {id:"previous",date:"2026-12-10",teamA:["p4"],teamB:["p5"],scoreA:15,scoreB:1,goalkeeperAId:"p4",goalkeeperBId:"p5",contributions:{p4:{goals:15,assists:0}},mvpPlayerId:"p4",bolaMurchaPlayerId:"p5"},
+  {id:"latest",date:"2026-12-17",teamA:["p0","p1"],teamB:["p2","p3"],scoreA:3,scoreB:2,goalkeeperAId:"p1",goalkeeperBId:"p3",contributions:{p0:{goals:1,assists:2},p2:{goals:2,assists:1}}},
+  {id:"unfinished",date:"2026-12-24",roundId:"open",teamAKey:"A",teamBKey:"B",scoreA:10,scoreB:0}
+];
+state.rounds = [{id:"open",date:"2026-12-24",closed:false}];
+renderHomeAwards();
+`);
+let weekly = node('#homeMatchHighlights').innerHTML;
+assert.match(weekly,/datetime="2026-12-17"/);
+assert.match(weekly,/Jogador 0[\s\S]*3 participações · 1 gol \+ 2 assistências/);
+assert.match(weekly,/Jogador 2[\s\S]*3 participações · 2 gols \+ 1 assistência/);
+assert.match(weekly,/Jogador 1[\s\S]*2 gols sofridos/);
+assert.doesNotMatch(weekly,/Jogador [345]/);
+assert.match(node('#homeAwards').innerHTML,/Jogador 4/);
+
+run(`
+state.rounds[0] = {id:"open",date:"2026-12-24",closed:true,
+  teams:{A:["p0","p1"],B:["p2","p3"],C:["p4","p5"]}, keepers:{A:"p1",B:"p3",C:"p5"},
+  contributions:{p4:{goals:3,assists:1}}};
+state.matches = roundSchedule.map((pair,index)=>{
+  const [teamAKey,teamBKey]=pair.split("-");
+  return {id:"round"+index,date:"2026-12-24",roundId:"open",teamAKey,teamBKey,
+    scoreA:teamBKey==="C"?0:1,scoreB:teamAKey==="C"?0:1};
+});
+renderHomeAwards();
+`);
+weekly = node('#homeMatchHighlights').innerHTML;
+assert.match(weekly,/datetime="2026-12-24"/);
+assert.match(weekly,/Jogador 4[\s\S]*4 participações · 3 gols \+ 1 assistência/);
+assert.match(weekly,/Jogador 5[\s\S]*0 gols sofridos/);
+assert.doesNotMatch(weekly,/Jogador [0123]/);
+run('state.rounds[0].keepers={};state.rounds[0].contributions={};renderHomeAwards();');
+assert.match(node('#homeMatchHighlights').innerHTML,/Nenhuma participação em gol registrada/);
+assert.match(node('#homeMatchHighlights').innerHTML,/Nenhum goleiro fixo registrado/);
+console.log('Passed: latest completed matchday highlights, shared lead, voting independence, three-team totals and missing stats.');

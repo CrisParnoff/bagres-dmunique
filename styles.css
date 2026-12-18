@@ -1896,6 +1896,35 @@ body.admin-mode .tabs { grid-template-columns:repeat(7,minmax(0,1fr)); }
 .award-detail { margin-top: 4px; color: var(--ink); font-weight: 650; }
 .award-team { color: var(--ink-2); font-size: .9rem; }
 
+.resenha-highlights { grid-column: 1 / -1; margin-top: 30px; min-width: 0; }
+.resenha-highlights:empty { display: none; }
+.resenha-highlights-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px; }
+.resenha-highlights-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 850;
+  font-stretch: 72%;
+  font-size: 1.45rem;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.resenha-highlights-head time { color: var(--ink-2); font-size: .85rem; }
+.resenha-highlights-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.resenha-highlight { padding: 16px 18px; min-width: 0; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-box); }
+.resenha-highlight h4 { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; color: var(--gold); font-size: .95rem; }
+.resenha-highlight h4 .icon { width: 18px; height: 18px; flex: none; }
+.resenha-highlight ul { display: flex; flex-wrap: wrap; gap: 14px 22px; margin: 0; padding: 0; list-style: none; }
+.resenha-highlight li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.resenha-highlight li div { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.resenha-highlight li div span, .resenha-highlight p { color: var(--ink-2); font-size: .85rem; }
+.resenha-highlight p { margin: 0; }
+@media (max-width: 600px) {
+  .resenha-highlights { margin-top: 22px; }
+  .resenha-highlights-grid { grid-template-columns: 1fr; gap: 10px; }
+  .resenha-highlight { padding: 14px; }
+}
+
+
 /* Mascote: ginga parado, comemora quando tocado. */
 .home-mascot {
   grid-area: mascot;

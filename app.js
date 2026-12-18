@@ -308,6 +308,46 @@ function homeAwardFigure(kind, playerId, day) {
   </figure>`;
 }
 
+function renderHomeMatchHighlights(awardDate) {
+  const target = $("#homeMatchHighlights");
+  const completed = historyEntries().filter(({ date, round }) => date && (!round || round.closed));
+  const date = completed[0]?.date;
+  if (!date) {
+    target.innerHTML = "";
+    return;
+  }
+
+  const matches = completed.filter(entry => entry.date === date).flatMap(entry => entry.matches);
+  const totals = rankingStatsForMatches(matches);
+  const players = state.players.slice().sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const rows = players.map(player => ({ player, stats: totals.get(player.id) }));
+  const mostInvolvements = Math.max(0, ...rows.map(({ stats }) => stats.goals + stats.assists));
+  const attackers = rows.filter(({ stats }) => mostInvolvements > 0 && stats.goals + stats.assists === mostInvolvements);
+  const keepers = rows.filter(({ stats }) => stats.goalkeeperGames > 0).sort((a, b) => goalkeeperOrder(a.stats, b.stats));
+  const leastConceded = keepers.filter(({ stats }) => goalkeeperOrder(stats, keepers[0].stats) === 0);
+  const multipleGames = keepers.some(({ stats }) => stats.goalkeeperGames > 1);
+
+  const highlight = (title, icon, leaders, detail, empty) => `<section class="resenha-highlight">
+    <h4><svg class="icon" aria-hidden="true"><use href="#i-${icon}" /></svg>${title}</h4>
+    ${leaders.length ? `<ul>${leaders.map(({ player, stats }) => `<li>
+      ${playerAvatar(player)}
+      <div><strong>${escapeHtml(player.name)}</strong><span>${detail(stats)}</span></div>
+    </li>`).join("")}</ul>` : `<p class="muted">${empty}</p>`}
+  </section>`;
+  target.innerHTML = `<div class="resenha-highlights-head">
+    <h3>Destaques do último jogo</h3>
+    ${date !== awardDate ? `<time datetime="${escapeHtml(date)}">${homeDayLabel(date)}</time>` : ""}
+  </div>
+  <div class="resenha-highlights-grid">
+    ${highlight("Mais participações em gols", "ball", attackers,
+      stats => `${homeCount(mostInvolvements, "participação", "participações")} · ${homeCount(stats.goals, "gol", "gols")} + ${homeCount(stats.assists, "assistência", "assistências")}`,
+      "Nenhuma participação em gol registrada.")}
+    ${highlight("Goleiro menos vazado", "glove", leastConceded,
+      stats => `${homeCount(stats.goalkeeperConceded, "gol sofrido", "gols sofridos")}${multipleGames ? ` · média de ${goalkeeperAverage(stats)} por jogo` : ""}`,
+      "Nenhum goleiro fixo registrado.")}
+  </div>`;
+}
+
 function renderHomeAwards() {
   const day = homeAwardDays()[0];
   $("#homeAwardsDate").textContent = day ? `Jogo de ${homeDayLabel(day.date)}` : "";
@@ -321,6 +361,7 @@ function renderHomeAwards() {
         <span class="award-team">Sai junto com o primeiro placar registrado.</span>
       </figcaption>
     </figure>`).join("");
+  renderHomeMatchHighlights(day?.date);
 }
 
 function renderHomePodium(field, target, singular, plural, monthName, stats) {
