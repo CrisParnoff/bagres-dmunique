@@ -782,7 +782,7 @@ function renderKeeperChart(player,matches) {
   const width=Math.max(640,rows.length*70+90), max=Math.max(1,...rows.map(row=>row.conceded));
   const x=i=>rows.length===1?width/2:45+i*(width-80)/(rows.length-1), y=n=>210-n/max*170;
   const date=value=>new Date(value+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
-  target.innerHTML=`<p class="muted small">Gols sofridos por dia completo no gol. Menor é melhor; na rodada com três times, soma os seis confrontos.</p><div class="stats-chart-scroll"><svg class="keeper-chart" viewBox="0 0 ${width} 250" role="img" aria-label="Gols sofridos por data de ${escapeHtml(player.name)}"><line x1="45" y1="210" x2="${width-35}" y2="210" class="stats-chart-grid"/><polyline points="${rows.map((row,i)=>`${x(i)},${y(row.conceded)}`).join(' ')}" fill="none" stroke="#62baff" stroke-width="3"/>${rows.map((row,i)=>`<circle cx="${x(i)}" cy="${y(row.conceded)}" r="6" fill="#62baff"><title>${date(row.date)}: ${row.conceded} gols sofridos</title></circle><text x="${x(i)}" y="${y(row.conceded)-14}" text-anchor="middle" class="stats-chart-label">${row.conceded}</text><text x="${x(i)}" y="240" text-anchor="middle" class="stats-chart-label">${date(row.date)}</text>`).join('')}</svg></div><details class="stats-chart-data"><summary>Ver números por data</summary><div class="table-scroll"><table><thead><tr><th>Data</th><th>Gols sofridos no dia</th></tr></thead><tbody>${rows.map(row=>`<tr><td>${new Date(row.date+'T12:00:00').toLocaleDateString('pt-BR')}</td><td>${row.conceded}</td></tr>`).join('')}</tbody></table></div></details>`;
+  target.innerHTML=`<p class="muted small">Gols sofridos por dia completo no gol. Menor é melhor; na rodada com três times, soma todos os confrontos do time.</p><div class="stats-chart-scroll"><svg class="keeper-chart" viewBox="0 0 ${width} 250" role="img" aria-label="Gols sofridos por data de ${escapeHtml(player.name)}"><line x1="45" y1="210" x2="${width-35}" y2="210" class="stats-chart-grid"/><polyline points="${rows.map((row,i)=>`${x(i)},${y(row.conceded)}`).join(' ')}" fill="none" stroke="#62baff" stroke-width="3"/>${rows.map((row,i)=>`<circle cx="${x(i)}" cy="${y(row.conceded)}" r="6" fill="#62baff"><title>${date(row.date)}: ${row.conceded} gols sofridos</title></circle><text x="${x(i)}" y="${y(row.conceded)-14}" text-anchor="middle" class="stats-chart-label">${row.conceded}</text><text x="${x(i)}" y="240" text-anchor="middle" class="stats-chart-label">${date(row.date)}</text>`).join('')}</svg></div><details class="stats-chart-data"><summary>Ver números por data</summary><div class="table-scroll"><table><thead><tr><th>Data</th><th>Gols sofridos no dia</th></tr></thead><tbody>${rows.map(row=>`<tr><td>${new Date(row.date+'T12:00:00').toLocaleDateString('pt-BR')}</td><td>${row.conceded}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 
 function rivalryBreakdown(a,b) {
@@ -1447,7 +1447,7 @@ function historyCard(entry, opened) {
       ${adminMode ? `<div class="history-admin">Excluir partida ${historyDeleteButton(match)}</div>` : ''}`;
   }
   return `<details class="card history-entry" data-history-entry="${escapeHtml(entry.id)}" ${opened ? "open" : ""}>
-    <summary><span class="history-date"><b>${homeDate(entry.date, {day:"2-digit",month:"2-digit",year:"numeric"})}</b><span class="muted small">${round ? `3 times · ${matches.length}/9 jogos` : '2 times'}</span></span>
+    <summary><span class="history-date"><b>${homeDate(entry.date, {day:"2-digit",month:"2-digit",year:"numeric"})}</b><span class="muted small">${round ? `3 times · ${matches.length}/${roundScheduleFor(round.date).length} jogos` : '2 times'}</span></span>
       <span class="history-result">${result}</span>
       ${awards ? `<span class="history-awards">${awards}</span>` : ''}
       <span class="history-chevron" aria-hidden="true">⌄</span>
@@ -1739,8 +1739,10 @@ function deleteMatch(id) {
   showToast("Partida removida e ranking recalculado");
 }
 
-// Three-team rounds keep a roster snapshot; each team plays six ten-minute games.
+// Three-team rounds keep a roster snapshot. Sunday 20/12 has one extra rotation.
 const roundSchedule = ["A-C", "A-B", "C-B", "C-A", "B-A", "B-C", "A-C", "A-B", "C-B"];
+const sundayRoundSchedule = [...roundSchedule, "C-A", "B-A", "B-C"];
+function roundScheduleFor(date) { return date === "2026-12-20" ? sundayRoundSchedule : roundSchedule; }
 function currentRound() { return (state.rounds || []).find(round => round.date === state.matchDate); }
 function activeTeamKeys() { return currentRound() || availablePlayers().length >= 15 ? ["A", "B", "C"] : ["A", "B"]; }
 function entryPlayers(key) {
@@ -1797,16 +1799,19 @@ function renderRound({preserveScores = false} = {}) {
     if (form.elements.scoreA && form.elements.scoreB) scoreDraft.set(Number(form.dataset.roundGame), { scoreA:form.elements.scoreA.value, scoreB:form.elements.scoreB.value });
   });
   const round = currentRound();
+  const schedule = roundScheduleFor(round?.date ?? state.matchDate);
+  const gameCount = schedule.length;
+  const duration = gameCount === 9 ? " de 10 minutos" : "";
   panel.classList.toggle("hidden", !three);
   standingsFooter.classList.toggle("hidden", !three);
   $("#scoreForm .score-inputs").classList.toggle("hidden", three);
   for (const id of ["scoreA","scoreB"]) { $(`#${id}`).required = !three; $(`#${id}`).disabled = three; }
   $("#scoreFormTitle").textContent = three ? "Gols e assistências do dia" : "Registrar placar";
-  $("#scoreFormHelp").textContent = three ? "Lance os totais gerais do dia. Feche após os nove placares. Depois, abra a votação. No ranking, cada jogador conta uma rodada e só o campeão recebe a vitória." : "O resultado atualiza jogos, vitórias, empates e derrotas. Informe os gols e assistências de cada jogador abaixo.";
+  $("#scoreFormHelp").textContent = three ? `Lance os totais gerais do dia. Feche após os ${gameCount} placares. Depois, abra a votação. No ranking, cada jogador conta uma rodada e só o campeão recebe a vitória.` : "O resultado atualiza jogos, vitórias, empates e derrotas. Informe os gols e assistências de cada jogador abaixo.";
   $("#scoreForm button[type=submit]").textContent = three ? "Fechar rodada e atualizar rankings" : "Salvar resultado";
   $("#saveRoundDraft").classList.toggle("hidden", !three);
   $("#saveRoundDraft").disabled = !round || round.closed;
-  $("#scoreForm button[type=submit]").disabled = three && (!round || round.closed || roundMatches(round).length !== 9);
+  $("#scoreForm button[type=submit]").disabled = three && (!round || round.closed || roundMatches(round).length !== gameCount);
   $$("#scoreForm [data-goals], #scoreForm [data-assists]").forEach(input => input.disabled = !!round?.closed);
   $$("#squadList input, #squadList select, #selectAll, #selectNone, #selectMonthly, #clearTeams, #autoBalance, #aiBalance, [data-swap]").forEach(input => input.disabled = !adminMode || !!round || (input.id === "aiBalance" && aiBusy));
   ["A","B","C"].forEach(key => $(`#team${key}Name`).disabled = !adminMode);
@@ -1818,10 +1823,10 @@ function renderRound({preserveScores = false} = {}) {
   const standings = rows.length ? rows : ["A","B","C"].map(key => ({key,name:names[key],games:0,wins:0,draws:0,losses:0,points:0}));
   standingsFooter.innerHTML = `<h3>Pontuação do dia</h3><p class="muted small">Vitória 3 · empate 1 · derrota 0</p><div class="table-scroll"><table aria-label="Classificação dos times no dia"><thead><tr><th>Time</th><th>J</th><th>V</th><th>E</th><th>D</th><th>Pontos</th></tr></thead><tbody>${standings.map(row => `<tr><td>${escapeHtml(row.name)}${round?.closed && round.championTeam === row.key ? '<span class="standings-champion">Campeão</span>' : ''}</td><td>${row.games}</td><td>${row.wins}</td><td>${row.draws}</td><td>${row.losses}</td><td><b>${row.points}</b></td></tr>`).join("")}</tbody></table></div>`;
 
-  panel.innerHTML = `<div class="section-heading"><div><h3>Rodada do dia <small>3 times · 9 jogos de 10 minutos</small></h3></div><span class="pill">${matches.length}/9 jogos</span></div><p class="muted small">Cada time joga seis partidas de dez minutos. No ranking: uma rodada por jogador, com uma vitória para o campeão e uma derrota para os demais. Na tabela do dia, vitória: 3 pontos · empate: 1 ponto · derrota: 0. Um único campeão pela pontuação final.</p>${round?.closed ? `<p class="round-champion">🏆 Campeão do dia: <strong>${escapeHtml(names[round.championTeam])}</strong></p>` : '<p class="muted small">Rodada em andamento: os rankings serão atualizados no fechamento.</p>'}<div class="round-schedule">${roundSchedule.map((pair,index) => {
+  panel.innerHTML = `<div class="section-heading"><div><h3>Rodada do dia <small>3 times · ${gameCount} jogos${duration}</small></h3></div><span class="pill">${matches.length}/${gameCount} jogos</span></div><p class="muted small">Cada time joga ${gameCount * 2 / 3} partidas. No ranking: uma rodada por jogador, com uma vitória para o campeão e uma derrota para os demais. Na tabela do dia, vitória: 3 pontos · empate: 1 ponto · derrota: 0. Um único campeão pela pontuação final.</p>${round?.closed ? `<p class="round-champion">🏆 Campeão do dia: <strong>${escapeHtml(names[round.championTeam])}</strong></p>` : '<p class="muted small">Rodada em andamento: os rankings serão atualizados no fechamento.</p>'}<div class="round-schedule">${schedule.map((pair,index) => {
     const [a,b] = pair.split("-"); const match = matches.find(match => match.scheduleIndex === index);
-    return `<form data-round-game="${index}" class="round-game"><span class="round-game-number">${index+1}º <small>10 min</small></span><b>${escapeHtml(names[a])}</b>${adminMode && !round?.closed ? `<input aria-label="Gols de ${escapeHtml(names[a])} no jogo ${index+1}" type="number" name="scoreA" min="0" max="99" required value="${escapeHtml(scoreDraft.get(index)?.scoreA ?? match?.scoreA ?? '')}"/>` : `<strong>${match?.scoreA ?? '—'}</strong>`}<span>×</span>${adminMode && !round?.closed ? `<input aria-label="Gols de ${escapeHtml(names[b])} no jogo ${index+1}" type="number" name="scoreB" min="0" max="99" required value="${escapeHtml(scoreDraft.get(index)?.scoreB ?? match?.scoreB ?? '')}"/>` : `<strong>${match?.scoreB ?? '—'}</strong>`}<b>${escapeHtml(names[b])}</b>${adminMode && !round?.closed ? `<button type="submit" class="button secondary">${match ? 'Atualizar' : 'Salvar'}</button>` : ''}</form>`;
-  }).join("")}</div>${adminMode && matches.length === 9 && !round.closed && leaders.length > 1 ? `<label class="round-tie">Empate em pontos: vencedor do desempate<select id="roundChampion" required><option value="">Escolha o único campeão</option>${leaders.map(row => `<option value="${row.key}">${escapeHtml(row.name)}</option>`).join("")}</select></label>` : ''}${adminMode && round ? `<div class="round-actions">${round.closed ? '<button id="reopenRound" class="button secondary" type="button">Reabrir rodada para corrigir</button>' : ''}<button id="removeRound" class="text-button" type="button">Excluir rodada do dia</button></div>` : ''}`;
+    return `<form data-round-game="${index}" class="round-game"><span class="round-game-number">${index+1}º${duration ? " <small>10 min</small>" : ""}</span><b>${escapeHtml(names[a])}</b>${adminMode && !round?.closed ? `<input aria-label="Gols de ${escapeHtml(names[a])} no jogo ${index+1}" type="number" name="scoreA" min="0" max="99" required value="${escapeHtml(scoreDraft.get(index)?.scoreA ?? match?.scoreA ?? '')}"/>` : `<strong>${match?.scoreA ?? '—'}</strong>`}<span>×</span>${adminMode && !round?.closed ? `<input aria-label="Gols de ${escapeHtml(names[b])} no jogo ${index+1}" type="number" name="scoreB" min="0" max="99" required value="${escapeHtml(scoreDraft.get(index)?.scoreB ?? match?.scoreB ?? '')}"/>` : `<strong>${match?.scoreB ?? '—'}</strong>`}<b>${escapeHtml(names[b])}</b>${adminMode && !round?.closed ? `<button type="submit" class="button secondary">${match ? 'Atualizar' : 'Salvar'}</button>` : ''}</form>`;
+  }).join("")}</div>${adminMode && matches.length === gameCount && !round.closed && leaders.length > 1 ? `<label class="round-tie">Empate em pontos: vencedor do desempate<select id="roundChampion" required><option value="">Escolha o único campeão</option>${leaders.map(row => `<option value="${row.key}">${escapeHtml(row.name)}</option>`).join("")}</select></label>` : ''}${adminMode && round ? `<div class="round-actions">${round.closed ? '<button id="reopenRound" class="button secondary" type="button">Reabrir rodada para corrigir</button>' : ''}<button id="removeRound" class="text-button" type="button">Excluir rodada do dia</button></div>` : ''}`;
   if (championDraft && $("#roundChampion")) $("#roundChampion").value = championDraft;
   $$('[data-round-game]').forEach(form => form.addEventListener('submit', async event => {
     event.preventDefault(); if (!adminMode) return;
@@ -1832,7 +1837,7 @@ function renderRound({preserveScores = false} = {}) {
       const savedRound = ensureRound();
       if (savedRound.closed) return;
       captureRoundEntries(savedRound);
-      const index = Number(form.dataset.roundGame); const [a,b] = roundSchedule[index].split('-');
+      const index = Number(form.dataset.roundGame); const [a,b] = roundScheduleFor(savedRound.date)[index].split('-');
       const existing = roundMatches(savedRound).find(match => match.scheduleIndex === index);
       const match = { id: existing?.id || `m-${savedRound.id}-${index}`, roundId: savedRound.id, scheduleIndex: index, date: savedRound.date, teamAKey: a, teamBKey: b, teamAName: savedRound.names[a], teamBName: savedRound.names[b], teamA: savedRound.teams[a].slice(), teamB: savedRound.teams[b].slice(), goalkeeperAId: savedRound.keepers[a], goalkeeperBId: savedRound.keepers[b], scoreA, scoreB, contributions: {} };
       if (existing) Object.assign(existing,match); else state.matches.unshift(match);
@@ -1847,7 +1852,7 @@ function renderRound({preserveScores = false} = {}) {
     render();
   });
   $("#removeRound")?.addEventListener("click", async () => {
-    if (!confirm("Excluir os nove jogos e os totais desta rodada?")) return;
+    if (!confirm("Excluir os jogos e os totais desta rodada?")) return;
     const before = structuredClone(state); state.matches = state.matches.filter(match => match.roundId !== round.id); state.rounds = state.rounds.filter(item => item.id !== round.id); rebuildStats();
     if (!await persist()) state = before;
     $("#contributions").innerHTML = ""; $("#scoreForm").reset(); render();
@@ -1864,7 +1869,8 @@ function captureRoundEntries(round) {
 }
 async function closeRound() {
   const round = currentRound();
-  if (!round || round.closed || roundMatches(round).length !== 9) { showToast("Salve os nove placares antes de fechar a rodada."); return; }
+  const gameCount = roundScheduleFor(round?.date ?? state.matchDate).length;
+  if (!round || round.closed || roundMatches(round).length !== gameCount) { showToast(`Salve os ${gameCount} placares antes de fechar a rodada.`); return; }
   const before = structuredClone(state);
   try {
     captureRoundEntries(round);
@@ -1873,7 +1879,7 @@ async function closeRound() {
     if (!leaders.some(row => row.key === champion)) throw new Error("Indique o único vencedor do desempate em pontos.");
     for (const row of rows) {
       for (const field of ['goals','assists']) {
-        if (round.teams[row.key].reduce((sum,id) => sum + round.contributions[id][field],0) > row.gf) throw new Error(`${row.name}: o total de ${field === 'goals' ? 'gols' : 'assistências'} não pode superar os gols do time nos seis jogos.`);
+        if (round.teams[row.key].reduce((sum,id) => sum + round.contributions[id][field],0) > row.gf) throw new Error(`${row.name}: o total de ${field === 'goals' ? 'gols' : 'assistências'} não pode superar os gols do time na rodada.`);
       }
     }
     round.championTeam = champion; round.closed = true; rebuildStats();
@@ -2078,15 +2084,26 @@ function renderVoting() {
   const target=$('#votingContent');if(!target)return;
   if(!votingData){target.innerHTML='<p class="muted">Abra esta aba para carregar as votações.</p>';return;}
   const d=votingData,selected={};
-  for(const id of ['votingPerson','votingMvp','votingBagre','voteAwardmvp','voteAwardbagre'])selected[id]=$('#'+id)?.value||'';
+  for(const id of ['votingPerson','votingMvp','votingBagre','voteAwardmvp','voteAwardbagre','commissionMvp','commissionBagre'])selected[id]=$('#'+id)?.value||'';
   $('#votingDate').innerHTML=d.days.map(date=>`<option value="${date}">${homeDate(date,{day:'2-digit',month:'2-digit',year:'numeric'})}</option>`).join('');
   $('#votingDate').value=d.date||'';$('#votingDate').disabled=votingBusy;
   if(!d.date){target.innerHTML='<p class="empty-state">Registre uma partida ou encerre uma rodada para abrir a votação.</p>';return;}
   const labels={open:'Votação aberta',closed:'Votação encerrada','not-open':'Aguardando abertura pelo admin'};
   const options=(voter=false)=>'<option value="">'+(voter?'Selecione seu nome':'Selecione o jogador')+'</option>'+d.participants.map(p=>`<option value="${escapeHtml(p.id)}" ${voter&&d.voted.includes(p.id)?'disabled':''}>${escapeHtml(p.name)}${voter&&d.voted.includes(p.id)?' — já votou':''}</option>`).join('');
   const partial=(key,title)=>`<article class="card vote-results"><h3>${title}</h3>${d.results.slice().sort((a,b)=>b[key]-a[key]||a.name.localeCompare(b.name,'pt-BR')).map(p=>`<div class="vote-result"><div><b>${escapeHtml(p.name)}</b><span>${p[key]} ${p[key]===1?'voto':'votos'}</span></div><progress max="${Math.max(1,d.total)}" value="${p[key]}" aria-label="${escapeHtml(p.name)}: ${p[key]} votos"></progress></div>`).join('')}</article>`;
-  target.innerHTML=`<div class="vote-status"><strong>${labels[d.status]}</strong><span>${d.total} de ${d.participants.length} participantes votaram</span></div>
+  target.innerHTML=`<div class="vote-status"><strong>${labels[d.status]}</strong><span>${d.voted.length} de ${d.participants.length} participantes votaram</span></div>
     ${adminMode?`<div class="card vote-admin"><h3>Controle da votação</h3><button type="button" class="button" data-vote-action="${d.status==='open'?'close':'open'}" ${votingBusy?'disabled':''}>${d.status==='open'?'Encerrar votação':d.status==='closed'?'Reabrir votação':'Abrir votação'}</button><p class="muted small">Ao encerrar, os líderes únicos viram MVP e Bagre da rodada. Em caso de empate, escolha abaixo para confirmar os dois prêmios. Isso substitui as escolhas anteriores dessa rodada.</p><h4>Participantes que já votaram</h4>${d.voted.length?d.participants.filter(p=>d.voted.includes(p.id)).map(p=>`<div class="vote-admin-row"><b>${escapeHtml(p.name)}</b><button type="button" class="mini-button danger" data-vote-remove="${escapeHtml(p.id)}" ${votingBusy?'disabled':''}>Remover voto e liberar novamente</button></div>`).join(''):'<p class="muted">Ninguém votou ainda.</p>'}</div>`:''}
+    ${adminMode&&d.status==='open'?`<form id="commissionVotingForm" class="card vote-form">
+      <h3>Voto da comissão</h3>
+      <p class="muted">A comissão tem um voto de MVP e um de Bagre por rodada.</p>
+      ${d.commissionVoted?'<p>Voto registrado. Você pode substituí-lo enquanto a votação estiver aberta.</p>':''}
+      <div class="vote-fields">
+        <label>MVP da comissão<select id="commissionMvp" required ${votingBusy?'disabled':''}>${options()}</select></label>
+        <label>Bagre da comissão<select id="commissionBagre" required ${votingBusy?'disabled':''}>${options()}</select></label>
+      </div>
+      <button type="submit" class="button primary" ${votingBusy?'disabled':''}>${d.commissionVoted?'Substituir voto da comissão':'Registrar voto da comissão'}</button>
+      ${d.commissionVoted?`<button type="button" class="button ghost" data-vote-action="remove-commission" ${votingBusy?'disabled':''}>Remover voto da comissão</button>`:''}
+    </form>`:''}
     ${adminMode&&d.status==='closed'&&d.total?`<form id="voteAwardsForm" class="card vote-form"><h3>Definir MVP e Bagre</h3><p class="muted">${d.awards?'Prêmios registrados. Você pode confirmar outra escolha entre os empatados.':'Escolha entre os mais votados para resolver o empate e publicar os prêmios.'}</p><div class="vote-fields">${[['mvp','MVP'],['bagre','Bagre']].map(([key,label])=>`<label>${label}<select id="voteAward${key}" required ${votingBusy?'disabled':''}>${d.leaders[key].length>1?'<option value="">Escolha o vencedor do empate</option>':''}${d.participants.filter(p=>d.leaders[key].includes(p.id)).map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('')}</select></label>`).join('')}</div><button class="button primary" type="submit" ${votingBusy?'disabled':''}>Confirmar prêmios da rodada</button></form>`:''}
     ${d.status==='open'?`<form id="votingForm" class="card vote-form"><header class="ballot-hero"><span>VOTAÇÃO DA RODADA</span><h3>É hora de votar!</h3><p>Escolha quem brilhou e quem levou o Bagre.</p></header>
     <div class="ballot-person"><label for="votingPerson"><span class="ballot-step">1</span> Quem é você?</label><select id="votingPerson" required ${votingBusy?'disabled':''}>${options(true)}</select><small>Nome já usado? Fale com o admin.</small></div>
@@ -2119,6 +2136,10 @@ function renderVoting() {
     for (const select of [voterSelect, mvp, bagre]) select.addEventListener('change', updateBallot);
     updateBallot();
   }
+  $('#commissionVotingForm')?.addEventListener('submit',event=>{
+    event.preventDefault();
+    submitVoting({action:'commission',mvp:$('#commissionMvp').value,bagre:$('#commissionBagre').value});
+  });
   $('#votingForm')?.addEventListener('submit',event=>{event.preventDefault();submitVoting({action:'vote',voter:$('#votingPerson').value,mvp:$('#votingMvp').value,bagre:$('#votingBagre').value});});
   $$('[data-vote-action]').forEach(button=>button.addEventListener('click',()=>submitVoting({action:button.dataset.voteAction})));
   $$('[data-vote-remove]').forEach(button=>button.addEventListener('click',()=>{if(confirm('Remover os votos de MVP e Bagre deste participante? Ele poderá votar novamente se a votação estiver aberta.'))submitVoting({action:'remove',voter:button.dataset.voteRemove});}));
@@ -2130,7 +2151,7 @@ async function submitVoting(payload) {
   try {
     const response=await fetch('/api/voting',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,date:votingData.date})});
     const result=await response.json();if(!response.ok)throw Error(result.error||'Não foi possível salvar');
-    votingData=result;$('#votingMessage').textContent=payload.action==='vote'?'Votos registrados!':payload.action==='remove'?'Votos removidos. O nome foi liberado.':result.awards&&(payload.action==='close'||payload.action==='awards')?'MVP e Bagre salvos na rodada!':payload.action==='close'&&result.total?'Votação encerrada. Resolva o empate abaixo.':'Votação atualizada.';
+    votingData=result;$('#votingMessage').textContent=payload.action==='vote'?'Votos registrados!':payload.action==='commission'?'Voto da comissão registrado.':payload.action==='remove-commission'?'Voto da comissão removido.':payload.action==='remove'?'Votos removidos. O nome foi liberado.':result.awards&&(payload.action==='close'||payload.action==='awards')?'MVP e Bagre salvos na rodada!':payload.action==='close'&&result.total?'Votação encerrada. Resolva o empate abaixo.':'Votação atualizada.';
     if(adminMode)await loadRemote();
   }catch(error){$('#votingMessage').textContent=error.message;}
   finally{votingBusy=false;renderVoting();}

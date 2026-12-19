@@ -26,3 +26,8 @@ assert.ok(texts.includes('J9'),'initials replace missing photos');
 assert.ok(texts.includes('GOLEIRO FIXO'));assert.ok(texts.includes('08/10/2026'));assert.ok(texts.includes('21:30 ÀS 23:00'));assert.ok(texts.includes('3 TIMES · 9 JOGOS DE 10 MINUTOS'));
 assert.equal(context.ctx.imageSmoothingQuality,'high');
 console.log('Passed: active roster/date, assigned teams validation, square framing of full photos, goalkeeper label, metadata and high quality image scaling.');
+texts.length=0;
+context.poster={...photoData,date:'2026-12-20'};
+run('drawTeamArtwork(ctx,poster,images);');
+assert.ok(texts.includes('3 TIMES · 12 JOGOS'));
+assert.ok(!texts.some(text=>text.includes('10 MINUTOS')));

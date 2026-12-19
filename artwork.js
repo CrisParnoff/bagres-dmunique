@@ -21,7 +21,8 @@ function drawTeamArtwork(ctx, data, images) {
   text('CONFRONTO',60,400,115,'#ffffff',960,'left',900);
   text('DA SEMANA',64,506,100,'#e7c56d',950,'left',900);
   box(64,580,60,4,0,'#e7c56d');
-  text(data.teams.length===3?'3 TIMES · 9 JOGOS DE 10 MINUTOS':'TIMES DA PARTIDA',144,582,23,'#bdcde0',860,'left',700);
+  const gameCount = roundScheduleFor(data.date).length;
+  text(data.teams.length===3?`3 TIMES · ${gameCount} JOGOS${gameCount===9?' DE 10 MINUTOS':''}`:'TIMES DA PARTIDA',144,582,23,'#bdcde0',860,'left',700);
   const count=data.teams.length, gap=20, margin=40, cardWidth=(1000-gap*(count-1))/count;
   const maxPlayers=Math.max(...data.teams.map(team=>team.players.length));
   const rowHeight=Math.min(106, Math.floor(790/maxPlayers));

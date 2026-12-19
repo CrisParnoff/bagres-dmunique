@@ -487,3 +487,42 @@ run('state.rounds[0].keepers={};state.rounds[0].contributions={};renderHomeAward
 assert.match(node('#homeAwards').innerHTML,/Nenhuma participação em gol registrada/);
 assert.match(node('#homeAwards').innerHTML,/Nenhum goleiro fixo registrado/);
 console.log('Passed: latest completed matchday highlights, shared lead, voting independence, three-team totals and missing stats.');
+
+// December 20 uses four balanced rotations while still counting as one round.
+fixture(15);
+run(`
+state.matchDate = "2026-12-20";
+adminMode = true;
+autoBalance();
+ensureRound();
+renderRound();
+`);
+assert.equal((node('#roundPanel').innerHTML.match(/data-round-game=/g)||[]).length,12);
+assert.match(node('#roundPanel').innerHTML,/0\/12 jogos/);
+assert.match(node('#roundPanel').innerHTML,/Cada time joga 8 partidas/);
+assert.doesNotMatch(node('#roundPanel').innerHTML,/10 min/);
+run(`
+const sunday = currentRound();
+state.matches = roundScheduleFor(sunday.date).map((pair,index)=>{
+  const [a,b] = pair.split("-");
+  return {id:"sun"+index,roundId:sunday.id,date:sunday.date,scheduleIndex:index,
+    teamAKey:a,teamBKey:b,teamAName:sunday.names[a],teamBName:sunday.names[b],
+    teamA:sunday.teams[a],teamB:sunday.teams[b],goalkeeperAId:sunday.keepers[a],goalkeeperBId:sunday.keepers[b],
+    scoreA:a==="A"?2:1,scoreB:b==="A"?2:1,contributions:{}};
+});
+const lastSundayMatch = state.matches.pop();
+`);
+await run('closeRound()');
+assert.equal(run('currentRound().closed'),false,'eleven scores cannot close the Sunday round');
+run('state.matches.push(lastSundayMatch);');
+await run('closeRound()');
+assert.ok(run('currentRound().closed'));
+assert.ok(run('roundStandings(currentRound()).every(row=>row.games===8)'));
+assert.equal(run('rankingStatsForMatches(state.matches).get(sunday.teams.A[0]).games'),1);
+assert.match(run('historyCard(historyEntries()[0], true)'),/12\/12 jogos/);
+const sundaySnapshot = run('structuredClone(state)');
+assert.ok(valid(sundaySnapshot));
+sundaySnapshot.matches.pop();
+assert.equal(valid(sundaySnapshot),false,'server also requires all twelve matches');
+assert.equal(run('roundScheduleFor("2026-12-24").length'),9);
+console.log('Passed: Sunday twelve-game schedule, eight games per team, round closure, rankings and history.');

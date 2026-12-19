@@ -135,7 +135,7 @@ function validState(state) {
   if (state.teamCName != null && (typeof state.teamCName !== "string" || state.teamCName.length > 30)) return false;
   if (state.rounds != null && (!Array.isArray(state.rounds) || state.rounds.length > 1000)) return false;
   const roundIds = new Set(), roundDates = new Set();
-  const schedule = ["A-C", "A-B", "C-B", "C-A", "B-A", "B-C", "A-C", "A-B", "C-B"];
+  const standardSchedule = ["A-C", "A-B", "C-B", "C-A", "B-A", "B-C", "A-C", "A-B", "C-B"];
   for (const round of state.rounds || []) {
     if (!id(round.id) || roundIds.has(round.id) || !/^\d{4}-\d{2}-\d{2}$/.test(round.date) || roundDates.has(round.date) || typeof round.closed !== "boolean") return false;
     roundIds.add(round.id); roundDates.add(round.date);
@@ -148,10 +148,11 @@ function validState(state) {
     if (participants.length < 15 || participants.length > 200 || new Set(participants).size !== participants.length || Math.max(...Object.values(round.teams).map(team => team.length)) - Math.min(...Object.values(round.teams).map(team => team.length)) > 1) return false;
     if (typeof round.contributions !== "object" || !Object.entries(round.contributions).every(([playerId,c]) => participants.includes(playerId) && c && number(c.goals) && c.goals <= 99 && number(c.assists) && c.assists <= 99)) return false;
     if ([round.mvpPlayerId,round.bolaMurchaPlayerId].some(award => award != null && !id(award))) return false;
+    const schedule = round.date === "2026-12-20" ? [...standardSchedule, "C-A", "B-A", "B-C"] : standardSchedule;
     const games = state.matches.filter(match => match.roundId === round.id);
     const indexes = new Set(); const points = { A:0, B:0, C:0 }, goals = { A:0, B:0, C:0 };
     for (const match of games) {
-      if (!Number.isInteger(match.scheduleIndex) || match.scheduleIndex < 0 || match.scheduleIndex >= 9 || indexes.has(match.scheduleIndex)) return false;
+      if (!Number.isInteger(match.scheduleIndex) || match.scheduleIndex < 0 || match.scheduleIndex >= schedule.length || indexes.has(match.scheduleIndex)) return false;
       indexes.add(match.scheduleIndex);
       const [a,b] = schedule[match.scheduleIndex].split('-');
       if (match.date !== round.date || match.teamAKey !== a || match.teamBKey !== b || JSON.stringify(match.teamA) !== JSON.stringify(round.teams[a]) || JSON.stringify(match.teamB) !== JSON.stringify(round.teams[b]) || match.teamAName !== round.names[a] || match.teamBName !== round.names[b] || match.goalkeeperAId !== round.keepers[a] || match.goalkeeperBId !== round.keepers[b] || Object.keys(match.contributions || {}).length || match.mvpPlayerId != null || match.bolaMurchaPlayerId != null) return false;
@@ -161,7 +162,7 @@ function validState(state) {
       else { points[a]++; points[b]++; }
     }
     if (round.closed) {
-      if (games.length !== 9 || !["A","B","C"].includes(round.championTeam) || points[round.championTeam] !== Math.max(...Object.values(points)) || participants.some(playerId => !round.contributions[playerId])) return false;
+      if (games.length !== schedule.length || !["A","B","C"].includes(round.championTeam) || points[round.championTeam] !== Math.max(...Object.values(points)) || participants.some(playerId => !round.contributions[playerId])) return false;
       for (const key of ["A","B","C"]) for (const field of ["goals","assists"]) if (round.teams[key].reduce((sum,playerId) => sum + round.contributions[playerId][field],0) > goals[key]) return false;
     } else if (round.championTeam != null) return false;
   }
@@ -441,9 +442,14 @@ function votingDays(state) {
   (state.rounds||[]).filter(r=>r.closed).forEach(r=>add(r.date,Object.values(r.teams).flat()));
   return [...days].sort(([a],[b])=>b.localeCompare(a)).map(([date,people])=>({date,participants:[...people].map(id=>({id,name:state.players.find(p=>p.id===id).name}))}));
 }
+function votingBallots(poll) {
+  const ballots = Object.values(poll?.ballots || {});
+  if (poll?.commissionBallot) ballots.push(poll.commissionBallot);
+  return ballots;
+}
 function votingLeaders(poll,key) {
   const counts=new Map(poll.participants.map(p=>[p.id,0]));
-  for(const vote of Object.values(poll.ballots||{}))if(counts.has(vote[key]))counts.set(vote[key],counts.get(vote[key])+1);
+  for(const vote of votingBallots(poll))if(counts.has(vote[key]))counts.set(vote[key],counts.get(vote[key])+1);
   const best=Math.max(0,...counts.values());
   return best?[...counts].filter(([,value])=>value===best).map(([id])=>id):[];
 }
@@ -457,9 +463,9 @@ function votingView(state,date) {
   const days=votingDays(state), selected=date||days[0]?.date;
   const poll=state.voting?.[selected];
   const participants=poll?.participants || days.find(d=>d.date===selected)?.participants || [];
-  const ballots=Object.values(poll?.ballots||{});
+  const ballots=votingBallots(poll);
   const closed=poll?.status==='closed';
-  return {date:selected||null,days:days.map(d=>d.date),status:poll?.status||'not-open',participants,voted:Object.keys(poll?.ballots||{}),total:ballots.length,
+  return {date:selected||null,days:days.map(d=>d.date),status:poll?.status||'not-open',participants,voted:Object.keys(poll?.ballots||{}),total:ballots.length,commissionVoted:!!poll?.commissionBallot,
     awards:poll?.awards||null,leaders:{mvp:closed?votingLeaders(poll,'mvp'):[],bagre:closed?votingLeaders(poll,'bagre'):[]},
     results:closed?participants.map(p=>({...p,mvp:ballots.filter(v=>v.mvp===p.id).length,bagre:ballots.filter(v=>v.bagre===p.id).length})):[]};
 }
@@ -471,7 +477,7 @@ async function handleVoting(request,env,url) {
     if(!sameOrigin(request,url)||!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'Requisição inválida'},403);
     const raw=await request.text();if(raw.length>4096)return json({error:'Dados muito grandes'},413);
     let body;try{body=JSON.parse(raw);}catch{return json({error:'Dados inválidos'},400);}
-    if(!body||!/^\d{4}-\d{2}-\d{2}$/.test(body.date)||!['open','close','vote','remove','awards'].includes(body.action))return json({error:'Dados inválidos'},400);
+    if(!body||!/^\d{4}-\d{2}-\d{2}$/.test(body.date)||!['open','close','vote','remove','awards','commission','remove-commission'].includes(body.action))return json({error:'Dados inválidos'},400);
     if(body.action!=='vote'&&!await isAdmin(request,env))return json({error:'Acesso de admin necessário'},403);
     for(let attempt=0;attempt<4;attempt++) {
       const current=await getState(env), state=current.state;
@@ -499,6 +505,17 @@ async function handleVoting(request,env,url) {
           if(!Object.hasOwn(poll.ballots,body.voter))return json({error:'Esse participante ainda não votou'},409);
           delete poll.ballots[body.voter];
           delete poll.awards;
+        }
+        if(body.action==='commission'||body.action==='remove-commission') {
+          if(poll.status!=='open')return json({error:'Votação encerrada'},409);
+          if(body.action==='commission') {
+            const ids=poll.participants.map(p=>p.id);
+            if(![body.mvp,body.bagre].every(id=>typeof id==='string'&&ids.includes(id)))return json({error:'Escolha participantes da rodada'},400);
+            poll.commissionBallot={mvp:body.mvp,bagre:body.bagre};
+          } else {
+            if(!poll.commissionBallot)return json({error:'A comissão ainda não votou'},409);
+            delete poll.commissionBallot;
+          }
         }
         if(body.action==='vote') {
           if(poll.status!=='open')return json({error:'Votação encerrada'},409);
