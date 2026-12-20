@@ -1030,7 +1030,8 @@ function renderPlayerStats() {
   const keeperFocus = new Set(history.filter(entry=>entry.keeper).map(entry=>entry.date)).size > new Set(history.filter(entry=>!entry.keeper).map(entry=>entry.date)).size;
   const periodEntries = playerDayEntries(player.id,matches);
   const keeperWins = periodEntries.filter(entry=>entry.keeper && entry.result==='win').length;
-  if (keeperFocus) mainStats = [["Dias no gol", new Set(periodEntries.filter(entry=>entry.keeper).map(entry=>entry.date)).size, "🧤", "blue"], ["Gols sofridos", stats.goalkeeperConceded || 0, "🥅", "red"], ["Média por dia", stats.goalkeeperGames ? ((stats.goalkeeperConceded || 0)/new Set(periodEntries.filter(entry=>entry.keeper).map(entry=>entry.date)).size).toFixed(2).replace('.',',') : '—', "▦", "silver"], ["Vitórias no gol", keeperWins, "🏆", "gold"], ["Gols como goleiro", (stats.goals||0)-(stats.lineGoals||0), "⚽", "blue"], ["Assistências no gol", (stats.assists||0)-(stats.lineAssists||0), "↗", "red"]];
+  const keeperDays = new Set(periodEntries.filter(entry=>entry.keeper).map(entry=>entry.date)).size;
+  if (keeperFocus) mainStats = [["Dias no gol", keeperDays, "🧤", "blue"], ["Gols sofridos", stats.goalkeeperConceded || 0, "🥅", "red"], ["Média por dia", goalkeeperAverage(stats, keeperDays), "▦", "silver"], ["Vitórias no gol", keeperWins, "🏆", "gold"], ["Gols como goleiro", (stats.goals||0)-(stats.lineGoals||0), "⚽", "blue"], ["Assistências no gol", (stats.assists||0)-(stats.lineAssists||0), "↗", "red"]];
   const groups = [
     ["NA LINHA", [["Partidas na linha", stats.lineGames || 0], ["Gols", stats.lineGoals || 0], ["Assistências", stats.lineAssists || 0], ["Média de gols", lineAverage(stats.lineGoals)], ["Média de assistências", lineAverage(stats.lineAssists)]]],
     ["RESULTADOS", [["Partidas", stats.games], ["Taxa de vitória", winRate], ["Empates", stats.draws], ["Derrotas", stats.losses], ["Vitórias", stats.wins]]],
@@ -1255,8 +1256,14 @@ function renderRoster() {
   $$('[data-delete]').forEach(button => button.addEventListener("click", () => deletePlayer(button.dataset.delete)));
 }
 
+function addGoalkeeperConceded(stats, conceded, date) {
+  stats.goalkeeperConceded += conceded;
+  // O jogo de 90 minutos de 29/10 vale 2/3 por gol somente nas médias.
+  stats.goalkeeperConcededThirds += conceded * (date === "2026-10-29" ? 2 : 3);
+}
+
 function rankingStatsForMatches(matches) {
-  const totals = new Map(state.players.map(player => [player.id, { ...emptyStats(), mvps: 0, bolaMurchas: 0, goalkeeperGames: 0, goalkeeperConceded: 0, lineGames: 0, lineGoals: 0, lineAssists: 0 }]));
+  const totals = new Map(state.players.map(player => [player.id, { ...emptyStats(), mvps: 0, bolaMurchas: 0, goalkeeperGames: 0, goalkeeperConceded: 0, goalkeeperConcededThirds: 0, lineGames: 0, lineGoals: 0, lineAssists: 0 }]));
   matches.filter(match => !match.roundId).forEach(match => {
     const draw = match.scoreA === match.scoreB;
     const winner = draw ? null : match.scoreA > match.scoreB ? "A" : "B";
@@ -1282,7 +1289,7 @@ function rankingStatsForMatches(matches) {
     });
     for (const [id, conceded] of [[match.goalkeeperAId, match.scoreB], [match.goalkeeperBId, match.scoreA]]) {
       const keeper = totals.get(id);
-      if (keeper) { keeper.goalkeeperGames += 1; keeper.goalkeeperConceded += conceded; }
+      if (keeper) { keeper.goalkeeperGames += 1; addGoalkeeperConceded(keeper, conceded, match.date); }
     }
     const mvp = totals.get(match.mvpPlayerId);
     if (mvp) mvp.mvps += 1;
@@ -1303,7 +1310,7 @@ function rankingStatsForMatches(matches) {
         if (!isA && !isB) continue;
         stats.gf += isA ? match.scoreA : match.scoreB;
         stats.ga += isA ? match.scoreB : match.scoreA;
-        if (keeper) stats.goalkeeperConceded += isA ? match.scoreB : match.scoreA;
+        if (keeper) addGoalkeeperConceded(stats, isA ? match.scoreB : match.scoreA, round.date);
       }
     }
     Object.entries(round.contributions || {}).forEach(([id, contribution]) => {
@@ -1318,11 +1325,11 @@ function rankingStatsForMatches(matches) {
   return totals;
 }
 
-function goalkeeperAverage(stats) {
-  return stats?.goalkeeperGames ? (stats.goalkeeperConceded / stats.goalkeeperGames).toFixed(2).replace(".", ",") : "—";
+function goalkeeperAverage(stats, games = stats?.goalkeeperGames) {
+  return games ? (stats.goalkeeperConcededThirds / (3 * games)).toFixed(2).replace(".", ",") : "—";
 }
 function goalkeeperOrder(a, b) {
-  return a.goalkeeperConceded * b.goalkeeperGames - b.goalkeeperConceded * a.goalkeeperGames;
+  return a.goalkeeperConcededThirds * b.goalkeeperGames - b.goalkeeperConcededThirds * a.goalkeeperGames;
 }
 function hasGoalkeeperConflict() {
   return activeTeamKeys().some(team => teamPlayers(team).filter(player => player.fixedGoalkeeper).length > 1);
