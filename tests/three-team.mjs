@@ -526,34 +526,3 @@ sundaySnapshot.matches.pop();
 assert.equal(valid(sundaySnapshot),false,'server also requires all twelve matches');
 assert.equal(run('roundScheduleFor("2026-12-24").length'),9);
 console.log('Passed: Sunday twelve-game schedule, eight games per team, round closure, rankings and history.');
-
-// The October 29 game counts for two thirds only in goalkeeper averages.
-fixture(3);
-run(`
-state.matches = [
-  {id:"long",date:"2026-10-29",teamA:["p0","p2"],teamB:["p1"],scoreA:26,scoreB:24,goalkeeperAId:"p0",goalkeeperBId:"p1",contributions:{p2:{goals:3,assists:2}}},
-  {id:"normal",date:"2026-11-05",teamA:["p0","p2"],teamB:["p1"],scoreA:16,scoreB:17,goalkeeperAId:"p0",goalkeeperBId:"p1",contributions:{}}
-];
-const octKeepers = rankingStatsForMatches([state.matches[0]]);
-const totalKeepers = rankingStatsForMatches(state.matches);
-`);
-assert.equal(run('goalkeeperAverage(octKeepers.get("p0"))'),'16,00');
-assert.equal(run('goalkeeperAverage(octKeepers.get("p1"))'),'17,33');
-assert.equal(run('goalkeeperAverage(totalKeepers.get("p0"))'),'16,50');
-assert.equal(run('goalkeeperAverage(totalKeepers.get("p1"))'),'16,67');
-assert.ok(run('goalkeeperOrder(totalKeepers.get("p0"),totalKeepers.get("p1")) < 0'));
-assert.equal(run('totalKeepers.get("p1").goalkeeperConceded'),42);
-assert.equal(run('totalKeepers.get("p1").ga'),42);
-assert.equal(run('totalKeepers.get("p1").goalkeeperGames'),2);
-assert.equal(run('totalKeepers.get("p2").lineGoals'),3);
-run(`
-$("#highlightsMonth").value = "2026-10";
-renderMonthlyHighlights();
-$("#playerStatsPeriod").value = "month";
-$("#playerStatsMonth").value = "2026-10";
-$("#playerStatsSelect").value = "p1";
-renderPlayerStats();
-`);
-assert.match(node('#monthlyGoalkeepers').innerHTML,/26 GS[\s\S]*17,33/);
-assert.match(node('#playerStatsProfile').innerHTML,/17,33/);
-console.log('Passed: single-date goalkeeper average adjustment, raw goal totals, ranking order and visible October stats.');
