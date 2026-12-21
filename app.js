@@ -1335,6 +1335,7 @@ function manualStatsForYear(player, year) {
 }
 
 function renderRankingTable(bodySelector, emptySelector, sortBy, totals, editable = false) {
+  const minimumGoalkeeperGames = 4;
   const rankingValue = (player, key) => {
     const stats = totals.get(player.id);
     if (key === "winRate") return stats?.games > 0 ? (stats.wins || 0) / stats.games : 0;
@@ -1350,14 +1351,14 @@ function renderRankingTable(bodySelector, emptySelector, sortBy, totals, editabl
   };
   const hasStats = [...totals.values()].some(stats => Object.values(stats).some(value => Number(value) > 0));
   $(emptySelector).classList.toggle("hidden", hasStats);
-  const sortedPlayers = state.players.filter(player => sortBy !== "goalkeeperAverage" || totals.get(player.id)?.goalkeeperGames >= 3).sort((a, b) =>
+  const sortedPlayers = state.players.filter(player => sortBy !== "goalkeeperAverage" || totals.get(player.id)?.goalkeeperGames >= minimumGoalkeeperGames).sort((a, b) =>
     (sortBy === "goalkeeperAverage"
       ? goalkeeperOrder(totals.get(a.id), totals.get(b.id)) || totals.get(b.id).goalkeeperGames - totals.get(a.id).goalkeeperGames
       : tieBreakers[sortBy].reduce((difference, key) => difference || rankingValue(b, key) - rankingValue(a, key), 0))
       || a.name.localeCompare(b.name, "pt-BR"));
   if (sortBy === "goalkeeperAverage") {
     $(emptySelector).classList.toggle("hidden", sortedPlayers.length > 0);
-    $(emptySelector).textContent = "Nenhum goleiro com pelo menos 3 partidas completas no gol neste período.";
+    $(emptySelector).textContent = `Nenhum goleiro com pelo menos ${minimumGoalkeeperGames} partidas completas no gol neste período.`;
   } else $(emptySelector).textContent = "Nenhuma partida registrada neste período.";
   const metricLabel = { goals: "gols", assists: "assistências", wins: "vitórias", games: "partidas", mvps: "MVPs", bolaMurchas: "Bagres", goalkeeperAverage: "gols sofridos / jogo" }[sortBy];
   const table = $(bodySelector).closest?.("table");
