@@ -272,47 +272,51 @@
       <section id="destaques" class="view" aria-labelledby="highlights-title">
         <div class="section-intro">
           <h2 id="highlights-title">Quem está em alta?</h2>
-          <p class="muted">Top 3 de gols, assistências e vitórias nas partidas registradas no mês.</p>
         </div>
         <div class="card highlights-filter">
-          <label for="highlightsMonth">Mês
+          <label for="highlightsPeriod">Período
+            <select id="highlightsPeriod"><option value="month">Mensal</option><option value="year">Anual</option></select>
+          </label>
+          <label id="highlightsMonthLabel" for="highlightsMonth">Mês
             <input type="month" id="highlightsMonth" />
+          </label>
+          <label id="highlightsYearLabel" class="hidden" for="highlightsYear">Ano
+            <select id="highlightsYear"></select>
           </label>
         </div>
         <div class="monthly-grid">
           <article class="card monthly-card monthly-goals">
-            <div class="monthly-heading"><h3>Artilheiros do mês</h3></div>
+            <div class="monthly-heading"><h3 data-highlight-title="Artilheiros">Artilheiros do mês</h3></div>
             <ol id="monthlyGoals" class="monthly-list"></ol>
-            <p id="monthlyGoalsEmpty" class="monthly-empty hidden">Sem gols registrados neste mês.</p>
+            <p id="monthlyGoalsEmpty" class="monthly-empty hidden">Sem gols registrados neste período.</p>
           </article>
           <article class="card monthly-card monthly-assists">
-            <div class="monthly-heading"><h3>Pifador do mês</h3></div>
+            <div class="monthly-heading"><h3 data-highlight-title="Pifadores">Pifadores do mês</h3></div>
             <ol id="monthlyAssists" class="monthly-list"></ol>
-            <p id="monthlyAssistsEmpty" class="monthly-empty hidden">Sem assistências registradas neste mês.</p>
+            <p id="monthlyAssistsEmpty" class="monthly-empty hidden">Sem assistências registradas neste período.</p>
           </article>
           <article class="card monthly-card monthly-wins">
-            <div class="monthly-heading"><h3>Mais vitórias do mês</h3></div>
+            <div class="monthly-heading"><h3 data-highlight-title="Mais vitórias">Mais vitórias do mês</h3></div>
             <ol id="monthlyWins" class="monthly-list"></ol>
-            <p id="monthlyWinsEmpty" class="monthly-empty hidden">Sem vitórias registradas neste mês.</p>
+            <p id="monthlyWinsEmpty" class="monthly-empty hidden">Sem vitórias registradas neste período.</p>
           </article>
           <article class="card monthly-card monthly-mvps">
-            <div class="monthly-heading"><h3>MVPs do mês</h3></div>
+            <div class="monthly-heading"><h3 data-highlight-title="MVPs">MVPs do mês</h3></div>
             <ol id="monthlyMvps" class="monthly-list"></ol>
-            <p id="monthlyMvpsEmpty" class="monthly-empty hidden">Sem MVPs registrados neste mês.</p>
+            <p id="monthlyMvpsEmpty" class="monthly-empty hidden">Sem MVPs registrados neste período.</p>
           </article>
           <article class="card monthly-card monthly-bagres">
-            <div class="monthly-heading"><h3>Bagres do mês</h3></div>
+            <div class="monthly-heading"><h3 data-highlight-title="Bagres">Bagres do mês</h3></div>
             <ol id="monthlyBolaMurchas" class="monthly-list"></ol>
-            <p id="monthlyBolaMurchasEmpty" class="monthly-empty hidden">Sem Bagres registradas neste mês.</p>
+            <p id="monthlyBolaMurchasEmpty" class="monthly-empty hidden">Sem Bagres registradas neste período.</p>
           </article>
         <article class="card monthly-card goalkeeper-highlight">
           <div class="monthly-heading"><h3>Goleiro menos vazado</h3></div>
           <ol id="monthlyGoalkeepers" class="monthly-list"></ol>
           <p id="monthlyGoalkeepersEmpty" class="monthly-empty hidden">Nenhuma partida com goleiro fixo registrada neste mês.</p>
-          <p class="muted small">Menor média de gols sofridos por jogo. Conta somente quem foi marcado como goleiro fixo; mínimo de 1 partida completa no gol no mês.</p>
+          <p id="highlightsKeeperNote" class="muted small">Menor média de gols sofridos por jogo. Conta somente quem foi marcado como goleiro fixo; mínimo de 1 partida completa no gol no mês.</p>
         </article>
         </div>
-        <p class="muted small highlights-note">Escolha o mês e o ano para consultar os registros daquele período. O ranking geral continua acumulando a temporada; MVPs e Bagres são contados pelas escolhas feitas em cada partida.</p>
       </section>
 
       <section id="jogadores" class="view admin-only" aria-labelledby="jogadores-title">

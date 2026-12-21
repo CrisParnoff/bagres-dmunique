@@ -1155,8 +1155,8 @@ tr.leader td { background: #361113; }
 #playerStatsEmpty:not(.hidden) { margin-top: 12px; padding: 14px; border: 1px dashed var(--line-2); }
 
 /* ---------- Destaques ---------- */
-.highlights-filter { margin-bottom: 18px; }
-.highlights-filter label { max-width: 240px; }
+.highlights-filter { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.highlights-filter label { flex: 0 1 180px; min-width: 0; }
 .monthly-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .monthly-card { position: relative; isolation: isolate; overflow: hidden; min-width: 0; padding: 20px; }
 .monthly-card::before {
@@ -1479,7 +1479,7 @@ tr.leader td { background: #361113; }
   .profile-main-stats strong { font-size: 2.6rem; }
   .player-stats-grid { grid-template-columns: 1fr; }
   .monthly-grid { grid-template-columns: 1fr; }
-  .highlights-filter label { max-width: none; }
+  .highlights-filter label { flex: 1 1 130px; }
 }
 @media (max-width: 380px) {
   .brand-crest { width: 54px; height: 54px; }

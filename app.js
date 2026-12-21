@@ -228,7 +228,7 @@ function render() {
   renderSquad();
   renderRoster();
   renderAnnualRanking();
-  renderMonthlyHighlights();
+  renderHighlights();
   renderPlayerStats();
   renderRivalry();
   renderMatches();
@@ -541,12 +541,22 @@ function currentYearValue() {
   return String(new Date().getFullYear());
 }
 
-function renderMonthlyHighlights() {
+const minimumAnnualGoalkeeperGames = 4;
+
+function renderHighlights() {
+  const annual = $("#highlightsPeriod").value === "year";
   const monthInput = $("#highlightsMonth");
   if (!monthInput.value) monthInput.value = currentMonthValue();
-  const month = monthInput.value;
+  $("#highlightsMonthLabel").classList.toggle("hidden", annual);
+  $("#highlightsYearLabel").classList.toggle("hidden", !annual);
+  const year = annual ? renderYearOptions($("#highlightsYear")) : null;
+  $("#highlights-title").textContent = annual ? `Destaques de ${year}` : "Quem está em alta?";
+  const suffix = annual ? "do ano" : "do mês";
+  $$("[data-highlight-title]").forEach(heading => { heading.textContent = `${heading.dataset.highlightTitle} ${suffix}`; });
   const playersById = new Map(state.players.map(player => [player.id, player]));
-  const totals = rankingStatsForMatches(state.matches.filter(match => match.date?.startsWith(month)));
+  const totals = annual
+    ? annualRankingTotals(year)
+    : rankingStatsForMatches(statsMatchesForPeriod("month", null, monthInput.value));
 
   const renderList = (field, listSelector, emptySelector) => {
     const ranked = [...totals.entries()]
@@ -576,16 +586,20 @@ function renderMonthlyHighlights() {
   renderList("wins", "#monthlyWins", "#monthlyWinsEmpty");
   renderList("mvps", "#monthlyMvps", "#monthlyMvpsEmpty");
   renderList("bolaMurchas", "#monthlyBolaMurchas", "#monthlyBolaMurchasEmpty");
-  const keeperTotals = rankingStatsForMatches(state.matches.filter(match => match.date.startsWith(month)));
-  const keepers = state.players.filter(player => keeperTotals.get(player.id)?.goalkeeperGames >= 1)
-    .sort((a, b) => goalkeeperOrder(keeperTotals.get(a.id), keeperTotals.get(b.id)) || a.name.localeCompare(b.name, "pt-BR"));
+  const minimum = annual ? minimumAnnualGoalkeeperGames : 1;
+  const keepers = state.players.filter(player => totals.get(player.id).goalkeeperGames >= minimum)
+    .sort((a, b) => goalkeeperOrder(totals.get(a.id), totals.get(b.id)) || a.name.localeCompare(b.name, "pt-BR"));
   let keeperPosition = 0;
   const highlighted = keepers.map((player, index) => {
-    if (!index || goalkeeperOrder(keeperTotals.get(player.id), keeperTotals.get(keepers[index - 1].id)) !== 0) keeperPosition = index + 1;
-    return { player, position: keeperPosition, stats: keeperTotals.get(player.id) };
+    if (!index || goalkeeperOrder(totals.get(player.id), totals.get(keepers[index - 1].id)) !== 0) keeperPosition = index + 1;
+    return { player, position: keeperPosition, stats: totals.get(player.id) };
   }).filter(entry => entry.position <= 3);
   $("#monthlyGoalkeepers").innerHTML = highlighted.map(({player, position, stats}) => `<li class="monthly-row"><span class="monthly-position">${position}º</span><span class="monthly-player">${playerAvatar(player)}<span>${escapeHtml(player.name)}<small>${stats.goalkeeperGames} ${stats.goalkeeperGames === 1 ? "jogo" : "jogos"} · ${stats.goalkeeperConceded} GS</small></span></span><strong>${goalkeeperAverage(stats)}</strong></li>`).join("");
   $("#monthlyGoalkeepersEmpty").classList.toggle("hidden", highlighted.length > 0);
+  $("#monthlyGoalkeepersEmpty").textContent = annual
+    ? `Nenhum goleiro com ${minimum} partidas completas no gol neste ano.`
+    : "Nenhuma partida com goleiro fixo registrada neste mês.";
+  $("#highlightsKeeperNote").textContent = `Menor média de gols sofridos por jogo. Mínimo de ${minimum} ${minimum === 1 ? "partida completa" : "partidas completas"} como goleiro fixo ${annual ? "no ano" : "no mês"}.`;
 }
 
 function statsMatchesForPeriod(period, year, month) {
@@ -1335,7 +1349,6 @@ function manualStatsForYear(player, year) {
 }
 
 function renderRankingTable(bodySelector, emptySelector, sortBy, totals, editable = false) {
-  const minimumGoalkeeperGames = 4;
   const rankingValue = (player, key) => {
     const stats = totals.get(player.id);
     if (key === "winRate") return stats?.games > 0 ? (stats.wins || 0) / stats.games : 0;
@@ -1351,14 +1364,14 @@ function renderRankingTable(bodySelector, emptySelector, sortBy, totals, editabl
   };
   const hasStats = [...totals.values()].some(stats => Object.values(stats).some(value => Number(value) > 0));
   $(emptySelector).classList.toggle("hidden", hasStats);
-  const sortedPlayers = state.players.filter(player => sortBy !== "goalkeeperAverage" || totals.get(player.id)?.goalkeeperGames >= minimumGoalkeeperGames).sort((a, b) =>
+  const sortedPlayers = state.players.filter(player => sortBy !== "goalkeeperAverage" || totals.get(player.id)?.goalkeeperGames >= minimumAnnualGoalkeeperGames).sort((a, b) =>
     (sortBy === "goalkeeperAverage"
       ? goalkeeperOrder(totals.get(a.id), totals.get(b.id)) || totals.get(b.id).goalkeeperGames - totals.get(a.id).goalkeeperGames
       : tieBreakers[sortBy].reduce((difference, key) => difference || rankingValue(b, key) - rankingValue(a, key), 0))
       || a.name.localeCompare(b.name, "pt-BR"));
   if (sortBy === "goalkeeperAverage") {
     $(emptySelector).classList.toggle("hidden", sortedPlayers.length > 0);
-    $(emptySelector).textContent = `Nenhum goleiro com pelo menos ${minimumGoalkeeperGames} partidas completas no gol neste período.`;
+    $(emptySelector).textContent = `Nenhum goleiro com pelo menos ${minimumAnnualGoalkeeperGames} partidas completas no gol neste período.`;
   } else $(emptySelector).textContent = "Nenhuma partida registrada neste período.";
   const metricLabel = { goals: "gols", assists: "assistências", wins: "vitórias", games: "partidas", mvps: "MVPs", bolaMurchas: "Bagres", goalkeeperAverage: "gols sofridos / jogo" }[sortBy];
   const table = $(bodySelector).closest?.("table");
@@ -1377,23 +1390,29 @@ function renderRankingTable(bodySelector, emptySelector, sortBy, totals, editabl
   }
 }
 
-function renderAnnualRanking() {
-  const yearSelect = $("#annualRankingYear");
+function renderYearOptions(yearSelect) {
   const previousYear = yearSelect.value;
   const years = new Set([currentYearValue()]);
   state.matches.forEach(match => { if (/^\d{4}-\d{2}-\d{2}$/.test(match.date)) years.add(match.date.slice(0, 4)); });
   const sortedYears = [...years].sort((a, b) => Number(b) - Number(a));
   yearSelect.innerHTML = sortedYears.map(year => `<option value="${year}">${year}</option>`).join("");
   yearSelect.value = sortedYears.includes(previousYear) ? previousYear : currentYearValue();
-  const year = yearSelect.value;
-  const matches = state.matches.filter(match => typeof match.date === "string" && match.date.startsWith(`${year}-`));
-  const totals = rankingStatsForMatches(matches);
+  return yearSelect.value;
+}
+
+function annualRankingTotals(year) {
+  const totals = rankingStatsForMatches(statsMatchesForPeriod("year", year));
   state.players.forEach(player => {
     const stats = totals.get(player.id);
     const manual = manualStatsForYear(player, year);
     ["games", "wins", "draws", "losses", "points", "goals", "assists", "gf", "ga"].forEach(key => { stats[key] += Number(manual[key]) || 0; });
   });
-  renderRankingTable("#annualRankingBody", "#annualRankingEmpty", $("#annualRankingSort").value, totals, adminMode);
+  return totals;
+}
+
+function renderAnnualRanking() {
+  const year = renderYearOptions($("#annualRankingYear"));
+  renderRankingTable("#annualRankingBody", "#annualRankingEmpty", $("#annualRankingSort").value, annualRankingTotals(year), adminMode);
 }
 
 function historyEntries() {
@@ -2195,7 +2214,9 @@ $("#playerStatsSelect").addEventListener("change", renderPlayerStats);
 $("#playerStatsYear").addEventListener("change", renderPlayerStats);
 $("#playerStatsPeriod").addEventListener("change", renderPlayerStats);
 $("#playerStatsMonth").addEventListener("change", renderPlayerStats);
-$("#highlightsMonth").addEventListener("input", renderMonthlyHighlights);
+$("#highlightsMonth").addEventListener("input", renderHighlights);
+$("#highlightsPeriod").addEventListener("change", renderHighlights);
+$("#highlightsYear").addEventListener("change", renderHighlights);
 $("#closeStats").addEventListener("click", () => $("#statsForm").classList.add("hidden"));
 $("#statsForm").addEventListener("submit", event => {
   event.preventDefault();
